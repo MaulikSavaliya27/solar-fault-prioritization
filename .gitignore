@@ -1,0 +1,17 @@
+# datasets and outputs never go into git
+data/
+runs/
+*.zip
+*.part
+__pycache__/
+*.pyc
+.venv/
+
+# logs, weights, secrets
+logs/
+*.pt
+*.pth
+*.safetensors
+.env
+.pytest_cache/
+*.out

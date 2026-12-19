@@ -1,0 +1,4 @@
+# install after the data is built; skip torch/torchvision if the cluster has a PyTorch module
+torch
+torchvision
+ultralytics

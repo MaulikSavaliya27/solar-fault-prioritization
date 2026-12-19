@@ -1,0 +1,31 @@
+# Unified thermal fault classes for the merged classification set (stage 2).
+# Left: unified class. Right: original class names per source, as they appear in
+# that dataset (matching ignores case, spaces, '-' and '_').
+# Edit freely: e.g. split "shading" back into shadowing / vegetation.
+# sUAS IR ships its classes as folders numbered 1-8; the numbers below follow the list on its
+# Zenodo page (1 Cell ... 8 Normal), checked against the image count of every folder.
+unified:
+  normal:
+    ism: [No-Anomaly]
+    suas_ir: [Normal, "8"]
+  single_cell_hotspot:
+    ism: [Cell, Hot-Spot]
+    suas_ir: [Cell, "1"]
+  multi_cell_hotspot:
+    ism: [Cell-Multi, Hot-Spot-Multi]
+    suas_ir: [Multi-Cell, "2"]
+  substring_bypass_diode:
+    ism: [Diode]
+    suas_ir: [Open-Circuit Substring, Short-Circuit Substring, "3", "6"]
+  multi_substring:
+    ism: [Diode-Multi]
+    suas_ir: [Open-Circuit Multi-Substring, "5"]
+  module_offline:
+    ism: [Offline-Module]
+    suas_ir: [Open-Circuit, Short Circuit, "4", "7"]
+  cracking:
+    ism: [Cracking]
+  shading_vegetation:
+    ism: [Shadowing, Vegetation]
+  soiling:
+    ism: [Soiling]

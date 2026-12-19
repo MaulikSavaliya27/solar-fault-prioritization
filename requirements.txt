@@ -1,0 +1,5 @@
+numpy
+pillow
+imagehash
+pyyaml
+requests

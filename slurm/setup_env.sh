@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Run on the login node from the repo folder.
+#   bash slurm/setup_env.sh data    small packages for building the data (~0.2 GB)
+#   bash slurm/setup_env.sh train   adds PyTorch + YOLO (5-7 GB); run after the data is built
+# With a cluster PyTorch module: export PYTORCH_MODULE=<name> before the FIRST call, and for every job.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+VENV="${VENV:-$HOME/venv}"
+if [ -n "${PYTORCH_MODULE:-}" ]; then module load "$PYTORCH_MODULE"; fi
+[ -d "$VENV" ] || python3 -m venv ${PYTORCH_MODULE:+--system-site-packages} "$VENV"
+source "$VENV/bin/activate"
+case "${1:-}" in
+  data) pip install --no-cache-dir -r requirements.txt ;;
+  train)
+    if [ -n "${PYTORCH_MODULE:-}" ]; then pip install --no-cache-dir ultralytics
+    else pip install --no-cache-dir -r requirements-train.txt; fi
+    source slurm/env.sh
+    # fetch starting weights here, because compute nodes may have no internet
+    python - <<'PY'
+from ultralytics import YOLO, settings
+settings.update({"sync": False})
+for w in ("yolo11n.pt", "yolo11m.pt"):
+    YOLO(w)
+import torch
+print("torch", torch.__version__, "built for CUDA", torch.version.cuda)
+PY
+    ;;
+  *) echo "usage: bash slurm/setup_env.sh data|train"; exit 2 ;;
+esac
+du -sh "$VENV"; quota -s 2>/dev/null || true

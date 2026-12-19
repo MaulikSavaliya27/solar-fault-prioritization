@@ -1,0 +1,15 @@
+# Stage 1b: thermal fine-tuning, starts from the finished RGB detector
+name: det_thermal
+model: runs/det_rgb/weights/best.pt
+data: data/merged/det_thermal/data.yaml
+eval_batch: 8
+train:
+  epochs: 100
+  patience: 25
+  imgsz: 640
+  batch: 16
+  amp: true
+  flipud: 0.5
+  max_det: 1000
+  plots: false
+  seed: 0

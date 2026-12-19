@@ -1,0 +1,5 @@
+# Tiny synthetic run: checks training, saving, resuming and evaluation, not accuracy
+name: smoke
+model: yolo11n.pt
+data: runs/smoke_data/data.yaml
+train: {epochs: 2, imgsz: 320, batch: 4, max_det: 300, plots: false, seed: 0}

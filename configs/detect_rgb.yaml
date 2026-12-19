@@ -1,0 +1,18 @@
+# Stage 1a: RGB panel detector (PVIS-10K + CTU RGB)
+name: det_rgb
+model: yolo11m.pt
+data: data/merged/det_rgb/data.yaml
+eval_batch: 4
+train:
+  epochs: 50
+  patience: 10
+  imgsz: 1280
+  batch: 8          # lower to 4 if the job runs out of GPU memory
+  amp: true
+  cos_lr: true
+  mosaic: 0.0       # images already hold ~350 panels (some over 1,000); mosaic would multiply that by 4
+  scale: 0.5
+  flipud: 0.5
+  max_det: 3000     # the default of 300 would cap recall on dense rooftops
+  plots: false
+  seed: 0

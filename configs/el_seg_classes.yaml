@@ -1,0 +1,23 @@
+# Unified EL segmentation classes (stage 3). Masks are saved as uint8 bitmasks:
+# bit k set = pixel belongs to class k (classes can overlap, as in MultiSolSegment).
+# Pixels with no bit set are background / normal cell area.
+classes: [crack, dark_inactive, busbar, non_cell]
+
+# Pratt et al. benchmark (dataset_20221008): mask pixel value -> unified class.
+# Values come from ListOfClassesAndColorCodes_20221008.csv ('Label' column).
+pratt:
+  crack: [14, 10, 28]          # crack, crack rbn edge, star
+  dark_inactive: [11, 17, 20]  # inactive, dead cell, edge dark
+  busbar: [9, 4]               # busbars, ribbons
+  non_cell: [5, 6, 7, 8, 21, 22]  # border, text, padding, clamp, frame edge, jbox
+  # not mapped (left as background): sp multi/mono/dogbone/halfcut, rings, material,
+  # gridline, splice, corrosion, belt mark, meas artifact, scuff, brightening
+
+# MultiSolSegment: channel index of each class in its 4-channel .npy masks.
+# The DuraMAT page lists the classes as: dark regions, busbars, cracks, non-cell.
+# CHECK this order on a few samples (python -m solar_data.inspect_data <folder>) before training.
+multisolsegment:
+  dark_inactive: 0
+  busbar: 1
+  crack: 2
+  non_cell: 3

@@ -29,7 +29,7 @@ upload a photo      checks the file                 find panels, classify or seg
 
 | Question | Why it matters |
 |---|---|
-| YOLO licence | Ultralytics YOLO is AGPL-3.0. A public website using it must offer its full source code to visitors, or you need their paid licence. The repository is private now, so this must be settled first. A detector with a permissive licence is the third option. |
+| YOLO licence | Settled: Ultralytics YOLO is AGPL-3.0, so this project is public under the same licence and the site links to its source. Keep the repository public, up to date with the live site, and the link in place. |
 | Dataset licences | Part of the Pratt EL set comes from ELPV (CC BY-NC-SA, non-commercial) and the Pratt set has no licence file. Fine for study; check before any commercial use. |
 | Who may use it | The app has no login and no rate limit. Add both, or keep the link private, before sharing it widely. |
 | Responsibility | Results can be wrong. The page says that a technician must confirm every fault; keep that notice. |

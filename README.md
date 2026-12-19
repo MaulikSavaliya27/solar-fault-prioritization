@@ -84,3 +84,8 @@ Archives are extracted each into its own folder. Absolute paths, `..` paths, sym
 
 `pip install pytest httpx fastapi python-multipart && python -m pytest`. They cover the data rules, resuming, metrics, scoring, the web app,
 and the Slurm chain (with stand-ins for the Slurm commands).
+
+## Licence
+
+AGPL-3.0 (see `LICENSE`), because the detector uses Ultralytics YOLO. This is a free study project. The datasets keep their own
+licences and are not part of this repository; some allow research or non-commercial use only.

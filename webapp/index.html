@@ -43,6 +43,7 @@ tbody tr:hover,tbody tr.on{background:var(--hover)}
 .head{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 .head h2{margin:0}.head button{width:auto}
 .foot{margin-top:24px;font-size:14px}
+a{color:var(--accent)}
 </style>
 </head>
 <body>
@@ -69,7 +70,7 @@ tbody tr:hover,tbody tr.on{background:var(--hover)}
   <section id="list"><div class="head"><h2>Maintenance list</h2><button type="button" id="save">Download report</button></div>
     <div class="scroll"><table><thead><tr><th class="num">Rank</th><th>Fault</th><th>Priority</th><th class="num">Score</th><th class="num">Area</th><th>What to do</th></tr></thead><tbody id="rows"></tbody></table></div></section>
 </div>
-<p class="note foot">Results come from a research model and can be wrong. A qualified technician should confirm every fault. Images are not stored.</p>
+<p class="note foot">Results come from a research model and can be wrong. A qualified technician should confirm every fault. Images are not stored. <a href="https://github.com/MaulikSavaliya27/solar-fault-prioritization">Source code</a></p>
 </main>
 <script>
 const $=id=>document.getElementById(id);

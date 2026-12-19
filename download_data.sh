@@ -10,13 +10,12 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 source slurm/lib.sh
-VENV="${VENV:-$HOME/venv}"
 MODE="${1:-}"
 case "$MODE" in ""|--here|--status) ;; *) echo "usage: bash download_data.sh [--here|--status]"; exit 2 ;; esac
 
-status() { "$VENV/bin/python" -m solar_data.status data; }
-[ -x "$VENV/bin/python" ] || { [ "$MODE" = --status ] && { echo "Nothing downloaded yet."; exit 0; }; bash slurm/setup_env.sh data; }
+status() { local py="$VENV/bin/python"; [ -x "$py" ] || py=python3; "$py" -m solar_data.status data; }
 if [ "$MODE" = --status ]; then status; exit 0; fi
+ensure_env
 
 if [ "$MODE" = "" ] && command -v sbatch > /dev/null; then
     if squeue -h -u "$USER" -o "%j" | grep -qx prepare_data; then
@@ -32,6 +31,6 @@ if [ "$MODE" = "" ] && command -v sbatch > /dev/null; then
 else
     rc=0
     PYTHON="$VENV/bin/python" bash run_all.sh data "${PROFILE:-quota25}" || rc=$?
-    status
+    status || true
     exit $rc
 fi

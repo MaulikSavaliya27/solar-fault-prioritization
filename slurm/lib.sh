@@ -60,3 +60,27 @@ submit_fit() {
     echo "Slurm refused the job. Show this message, and the output of: sacctmgr show qos format=name,maxwall,maxsubmitpu,maxjobspu,maxtrespu%40" >&2
     return 1
 }
+
+# The project's own Python environment, inside the project folder. ensure_env checks that the packages really load on
+# this machine and repairs the environment if not (missing packages, missing pip, or another Python version here).
+VENV="${VENV:-$PWD/.venv}"
+ensure_env() {
+    local load="import numpy, PIL, yaml, requests, imagehash"
+    if "$VENV/bin/python" -c "$load" 2> /dev/null; then return 0; fi
+    python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' || {
+        echo "Python 3.9 or newer is needed, this machine has $(python3 --version 2>&1). Look for a newer one: module avail python"; return 1; }
+    echo "setting up Python packages in $VENV"
+    local flags=(); [ -z "${PYTORCH_MODULE:-}" ] || flags=(--system-site-packages)
+    if ! "$VENV/bin/python" -m pip --version > /dev/null 2>&1; then
+        python3 -m venv ${flags[@]+"${flags[@]}"} "$VENV" > /dev/null 2>&1 || true
+    fi
+    if ! "$VENV/bin/python" -m pip --version > /dev/null 2>&1; then
+        # Ubuntu without the python3-venv package cannot add pip by itself: get it from the pip project
+        python3 -m venv --without-pip ${flags[@]+"${flags[@]}"} "$VENV" \
+            && python3 -c 'import sys, urllib.request as u; u.urlretrieve("https://bootstrap.pypa.io/get-pip.py", sys.argv[1])' "$VENV/get-pip.py" \
+            && "$VENV/bin/python" "$VENV/get-pip.py" --no-cache-dir || { echo "could not create a Python environment in $VENV"; return 1; }
+    fi
+    "$VENV/bin/python" -m pip install --no-cache-dir -r requirements.txt || { echo "installing the packages failed"; return 1; }
+    "$VENV/bin/python" -c "$load" || { echo "the packages are installed but do not load"; return 1; }
+    echo "Python packages are ready"
+}

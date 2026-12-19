@@ -25,8 +25,11 @@ STUBS = {
 def sh(tmp_path):
     shutil.copytree(REPO / "slurm", tmp_path / "slurm")
     shutil.copy(REPO / "download_data.sh", tmp_path)
-    for d in ("bin", "venv"):
-        (tmp_path / d).mkdir()
+    for d in ("bin", "venv/bin"):
+        (tmp_path / d).mkdir(parents=True)
+    py = tmp_path / "venv/bin/python"  # an environment whose packages load
+    py.write_text("#!/usr/bin/env bash\nexit 0\n", newline="\n")
+    py.chmod(0o755)
     for name, body in STUBS.items():
         p = tmp_path / "bin" / name
         p.write_text(f"#!/usr/bin/env bash\n{body}\n", newline="\n")
@@ -67,10 +70,6 @@ def test_second_submit_is_refused_while_running(sh):
 
 def test_download_command(sh):
     run, d = sh
-    (d / "venv/bin").mkdir()
-    py = d / "venv/bin/python"
-    py.write_text('#!/usr/bin/env bash\necho "$*" >> python.log\n', newline="\n")
-    py.chmod(0o755)
     (d / "run_all.sh").write_text('echo "$PYTHON $*" >> run_all.log; exit 1\n', newline="\n")
     r = run("bash download_data.sh")
     assert r.returncode == 0, r.stdout + r.stderr
@@ -78,9 +77,40 @@ def test_download_command(sh):
     r = run("bash download_data.sh --here", PROFILE="quota50")
     assert r.returncode == 1  # a failed download is not reported as success
     assert (d / "run_all.log").read_text() == "venv/bin/python data quota50\n"
-    assert (d / "python.log").read_text() == "-m solar_data.status data\n"
     (d / "queue").write_text("prepare_data\n")
     assert run("bash download_data.sh").returncode == 1 and len((d / "sbatch.log").read_text().splitlines()) == 1
+
+
+# python3 on an Ubuntu machine without python3-venv: 'venv' leaves an environment without pip and fails
+PYTHON3 = r'''case "$*" in
+  *version_info*) exit 0 ;;
+  "-m venv"*) for d; do :; done; mkdir -p "$d/bin"; cp bin/envpython "$d/bin/python"; case "$*" in *without-pip*) exit 0;; *) exit 1;; esac ;;
+  *get-pip.py*) touch "${@: -1}"; echo fetched >> steps ;;
+esac'''
+ENVPYTHON = r'''h="$(dirname "$0")"
+case "$*" in
+  "-c import"*) [ -f "$h/packages" ] ;;
+  "-m pip --version") [ -f "$h/pip" ] ;;
+  *get-pip.py*) touch "$h/pip"; echo pip >> steps ;;
+  "-m pip install"*) [ -f "$h/pip" ] && touch "$h/packages" && echo packages >> steps ;;
+esac'''
+
+
+@pytest.mark.parametrize("broken", ["no environment", "no pip", "no packages"])
+def test_python_environment_is_repaired(sh, broken):
+    run, d = sh
+    for name, body in (("python3", PYTHON3), ("envpython", ENVPYTHON)):
+        (d / "bin" / name).write_text(f"#!/usr/bin/env bash\n{body}\n", newline="\n")
+        (d / "bin" / name).chmod(0o755)
+    shutil.rmtree(d / "venv")
+    if broken != "no environment":
+        (d / "venv/bin").mkdir(parents=True)
+        shutil.copy(d / "bin/envpython", d / "venv/bin/python")
+    if broken == "no packages":
+        (d / "venv/bin/pip").touch()
+    r = run("source slurm/lib.sh; ensure_env && ensure_env")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (d / "steps").read_text().split() == (["packages"] if broken == "no packages" else ["fetched", "pip", "packages"])
 
 
 def test_shorter_times_are_tried_when_refused(sh):

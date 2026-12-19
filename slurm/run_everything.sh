@@ -29,9 +29,9 @@ echo "GPU partition: $PARTITION, longest time per run: $TIME"
 GPU=(--kill-on-invalid-dep=yes --partition="$PARTITION")
 CPU=(--kill-on-invalid-dep=yes ${CPU_PARTITION:+--partition=$CPU_PARTITION} --export="ALL,PROFILE=${PROFILE:-quota25}")
 
-[ -d "${VENV:-$HOME/venv}" ] || bash slurm/setup_env.sh data
+ensure_env
 if [ $PREP_LOGIN = 1 ]; then
-    bash run_all.sh data "${PROFILE:-quota25}" || echo "Some data is missing (see above). Models whose data is complete will still train."
+    PYTHON="$VENV/bin/python" bash run_all.sh data "${PROFILE:-quota25}" || echo "Some data is missing (see above). Models whose data is complete will still train."
     bash slurm/setup_env.sh train
     SMOKE=$(submit_fit 15 "${GPU[@]}" slurm/smoke.sbatch)
 else

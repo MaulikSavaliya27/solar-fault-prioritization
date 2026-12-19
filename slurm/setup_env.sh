@@ -5,15 +5,15 @@
 # With a cluster PyTorch module: export PYTORCH_MODULE=<name> before the FIRST call, and for every job.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VENV="${VENV:-$HOME/venv}"
 if [ -n "${PYTORCH_MODULE:-}" ]; then module load "$PYTORCH_MODULE"; fi
-[ -d "$VENV" ] || python3 -m venv ${PYTORCH_MODULE:+--system-site-packages} "$VENV"
+source slurm/lib.sh
+ensure_env
 source "$VENV/bin/activate"
 case "${1:-}" in
-  data) pip install --no-cache-dir -r requirements.txt ;;
+  data) ;;   # done by ensure_env
   train)
-    if [ -n "${PYTORCH_MODULE:-}" ]; then grep -v '^torch' requirements-train.txt | pip install --no-cache-dir -r /dev/stdin
-    else pip install --no-cache-dir -r requirements-train.txt; fi
+    if [ -n "${PYTORCH_MODULE:-}" ]; then grep -v '^torch' requirements-train.txt | python -m pip install --no-cache-dir -r /dev/stdin
+    else python -m pip install --no-cache-dir -r requirements-train.txt; fi
     source slurm/env.sh
     # fetch starting weights here, because compute nodes may have no internet
     python - <<'PY'

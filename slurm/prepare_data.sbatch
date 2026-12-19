@@ -25,7 +25,6 @@
 set -uo pipefail
 cd "${SLURM_SUBMIT_DIR:-$(dirname "$0")/..}"
 mkdir -p logs
-[ -f "$HOME/venv/bin/activate" ] && source "$HOME/venv/bin/activate"
 
 source slurm/lib.sh
 echo "node: $(hostname)  start: $(date)"
@@ -34,4 +33,6 @@ if ! python3 -I -c "import urllib.request; urllib.request.urlopen('https://zenod
     echo "If it stays that way, cancel the jobs and run: bash slurm/run_everything.sh --prep-on-login  (inside tmux)"
     exit 1
 fi
+ensure_env || exit 1
+export PYTHON="$VENV/bin/python"
 run_or_requeue bash run_all.sh data "${PROFILE:-quota25}"

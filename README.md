@@ -43,12 +43,12 @@ bash slurm/run_everything.sh       # submit everything; you can log out afterwar
 squeue -u $USER                    # watch it
 ```
 
-The jobs run in this order, each starting when the one it needs is finished:
-build data, install PyTorch, short test of all models, training (classifier, baseline, segmentation and RGB detector side by side,
-then the thermal detector), report. Results: `runs/report/solar_fault_models.html` and the weights in `models/`.
+It submits at most two jobs, because student accounts are often allowed only a few: the data job (skipped if the data is complete or
+that job is already in the queue), then one training job that installs PyTorch, tests all models shortly, trains the baseline,
+classifier, segmentation, RGB detector and thermal detector one after the other, and writes the report. Results: `runs/report/solar_fault_models.html` and the weights in `models/`.
 
 - **It keeps going by itself.** Before a time limit, a job saves, goes back in the queue and resumes. After a node failure Slurm restarts
-  it. After an error it retries 3 times and then stops with a message in `logs/`, so a real bug does not use up GPU hours.
+  it. After an error it retries 3 times, then goes on with the next model and lists the problem at the end of the log in `logs/`.
 - **Running the command again is safe.** Finished work is skipped.
 - If compute nodes have no internet: `bash slurm/run_everything.sh --prep-on-login`, inside `tmux`.
 - To choose the partition: `PARTITION=<name> bash slurm/run_everything.sh`.
@@ -61,11 +61,11 @@ job, delete `data/merged/pvis10k_yolo`, set `PVIS_SIDE=1280` and resubmit. That 
 ## Notes on the data
 
 Manual downloads (the script prints what to do):
-- **MultiSolSegment**: get the files from https://doi.org/10.21948/2587738, put them in `data/downloads/multisolsegment/`, run `bash run_all.sh` again; it rebuilds `el_seg` with both sources.
+- **MultiSolSegment**: get the files from https://doi.org/10.21948/2587738, put them in `data/downloads/multisolsegment/`, run `bash download_data.sh` again; it rebuilds `el_seg` with both sources.
 - **Pratt EL set, only if the cluster cannot reach github.com**: on a network that can, open
   https://github.com/TheMakiran/BenchmarkELimages, choose Code > Download ZIP, and put the zip in `data/downloads/pratt/`. Then run
   `bash slurm/run_everything.sh` again. Until then every other model still trains; only segmentation waits. Delete the zip afterwards.
-- **PVEL-AD**: after access, put the archive in `data/downloads/pvel_ad/`, run `bash run_all.sh` again. Check its size against your quota first.
+- **PVEL-AD**: after access, put the archive in `data/downloads/pvel_ad/`, run `bash download_data.sh` again. Check its size against your quota first.
 
 ## Check before training
 

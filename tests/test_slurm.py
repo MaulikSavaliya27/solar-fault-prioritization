@@ -15,7 +15,7 @@ STUBS = {
               'if [ -f refuse ]; then echo "sbatch: error: QOSMaxSubmitJobPerUserLimit (time limits)" >&2; echo x >> refused; exit 1; fi; n=$(($(cat n 2>/dev/null || echo 100) + 1)); echo $n > n; echo "$n $*" >> sbatch.log; echo "$n;cluster"',
     "sinfo": 'case "$*" in *%G*) echo "cpu* (null) up"; echo "gpuq gpu:a100:2 up";; *gpuq*) echo "gpuq 12:00:00";; '
              '*) echo "cpu* infinite"; echo "gpuq 12:00:00";; esac',
-    "squeue": "cat queue 2>/dev/null; true",
+    "squeue": 'case "$*" in *%i*) cat queue;; *) awk "{print \\$2}" queue;; esac 2>/dev/null; true',  # queue: "id name" lines
     "scontrol": 'echo "$*" >> scontrol.log; [ ! -f no_requeue ]',
     "sleep": 'exec /usr/bin/sleep "${SLEEP_AS:-$1}"',
 }
@@ -42,30 +42,74 @@ def sh(tmp_path):
     return run, tmp_path
 
 
-def test_chain_order(sh):
+def submitted(d):
+    log = d / "sbatch.log"
+    return log.read_text().splitlines() if log.exists() else []
+
+
+def test_at_most_two_jobs(sh):  # the account allows 4 at once
     run, d = sh
     r = run("bash slurm/run_everything.sh")
     assert r.returncode == 0, r.stdout + r.stderr
-    jobs = {}
-    for line in (d / "sbatch.log").read_text().splitlines():
-        dep = re.search(r"--dependency=(\S+)", line)
-        name = re.search(r"--job-name=(\S+)", line)
-        key = name[1] if name else re.search(r"slurm/(\w+)\.sbatch", line)[1]
-        jobs[key] = (line.split()[0], dep[1] if dep else "", line)
-    i = {k: v[0] for k, v in jobs.items()}
-    dep = {k: v[1] for k, v in jobs.items()}
-    assert dep["prepare_data"] == "" and dep["setup_train"] == f"afterany:{i['prepare_data']}"
-    assert dep["smoke"] == f"afterok:{i['setup_train']}" and dep["det_thermal"] == f"afterok:{i['det_rgb']}"
-    for k in ("cls_convnext", "cls_resnet18", "seg_unet", "det_rgb"):
-        assert dep[k] == f"afterok:{i['smoke']}" and "--time=720 " in jobs[k][2] and "--partition=gpuq" in jobs[k][2]
-    assert "--time=2880 " in jobs["prepare_data"][2] and "gpuq" not in jobs["prepare_data"][2]
-    assert dep["report"].startswith("afterany:") and dep["report"].count(":") == 5
+    data, train = submitted(d)
+    assert "prepare_data.sbatch" in data and "--time=2880 " in data and "gpuq" not in data and "--dependency" not in data
+    assert "train_all.sbatch" in train and "--time=720 " in train and "--partition=gpuq" in train
+    assert "--dependency=afterany:101 " in train and "Submitted training job 102." in r.stdout
+
+
+def test_running_data_job_is_used(sh):
+    run, d = sh
+    (d / "queue").write_text("7 other\n65 prepare_data\n")
+    r = run("bash slurm/run_everything.sh")
+    assert r.returncode == 0 and len(submitted(d)) == 1, r.stdout + r.stderr
+    assert "--dependency=afterany:65 " in submitted(d)[0] and "train_all" in submitted(d)[0]
+
+
+def test_complete_data_is_not_built_again(sh):
+    run, d = sh
+    (d / "data/merged").mkdir(parents=True)
+    for n in ("thermal_cls", "el_seg", "det_rgb", "det_thermal"):
+        (d / f"data/merged/.ready_{n}").touch()
+    assert run("bash slurm/run_everything.sh").returncode == 0
+    assert len(submitted(d)) == 1 and "--dependency" not in submitted(d)[0]
 
 
 def test_second_submit_is_refused_while_running(sh):
     run, d = sh
-    (d / "queue").write_text("det_rgb\n")
-    assert run("bash slurm/run_everything.sh").returncode == 1 and not (d / "sbatch.log").exists()
+    (d / "queue").write_text("65 prepare_data\n67 setup_train\n69 cls_convnext\n")
+    r = run("bash slurm/run_everything.sh")
+    assert r.returncode == 1 and not submitted(d) and "scancel 67 69" in r.stdout  # never suggests the data job
+    (d / "queue").write_text("70 train_all\n")
+    assert run("bash download_data.sh").returncode == 1 and not submitted(d)  # it would rebuild data in use
+
+
+def test_training_job(sh):
+    run, d = sh
+    (d / "venv/bin/activate").write_text('export PATH="$PWD/venv/bin:$PATH"\n', newline="\n")
+    (d / "venv/bin/python").write_text("""#!/usr/bin/env bash
+echo "$*" >> python.log
+case "$*" in
+  *"train --config configs/classify_baseline.yaml") exit 1 ;;
+  *"train --config configs/segment.yaml") exit 78 ;;
+  *"train --config configs/detect_rgb.yaml") [ -f second ] || { touch second; kill -USR1 $PPID; /usr/bin/sleep 30; } ;;
+esac
+""", newline="\n")
+    for n in ("setup_env.sh", "smoke.sbatch"):
+        (d / "slurm" / n).write_text(f"echo {n} >> python.log\n", newline="\n")
+    (d / "logs").mkdir()
+    env = {"SLURM_SUBMIT_DIR": ".", "SLEEP_AS": "0"}
+    r = run("bash slurm/train_all.sbatch", **env)  # the time limit comes while det_rgb is training
+    assert r.returncode == 0 and "time limit is near" in r.stdout and "== report" not in r.stdout, r.stdout + r.stderr
+    r = run("bash slurm/train_all.sbatch", **env)
+    assert r.returncode == 1 and "FINISHED det_thermal" in r.stdout and "- cls_resnet18\n  - seg_unet\nThe" in r.stdout, r.stdout
+    log = (d / "python.log").read_text().splitlines()
+    count = lambda *w: sum(all(x in l for x in w) for l in log)
+    assert count("setup_env.sh") == count("smoke.sbatch") == 1  # not repeated after the restart
+    assert count("train", "classify_baseline.yaml") == 4 and count("eval", "classify_baseline.yaml") == 0
+    assert count("train", "classify.yaml") == 1 and count("eval", "classify.yaml") == 2
+    assert count("train", "segment.yaml") == 2  # once per start: missing data is not retried
+    assert count("train", "detect_rgb.yaml") == 2 and count("eval", "detect_thermal.yaml") == 2 and count("run_notebook") == 1
+    assert "finished work is skipped" in r.stdout
 
 
 def test_download_command(sh):
@@ -77,7 +121,7 @@ def test_download_command(sh):
     r = run("bash download_data.sh --here", PROFILE="quota50")
     assert r.returncode == 1  # a failed download is not reported as success
     assert (d / "run_all.log").read_text() == "venv/bin/python data quota50\n"
-    (d / "queue").write_text("prepare_data\n")
+    (d / "queue").write_text("65 prepare_data\n")
     assert run("bash download_data.sh").returncode == 1 and len((d / "sbatch.log").read_text().splitlines()) == 1
 
 
@@ -121,11 +165,11 @@ def test_shorter_times_are_tried_when_refused(sh):
     r = run("bash slurm/run_everything.sh")
     assert r.returncode == 0, r.stdout + r.stderr
     times = [int(re.search(r"--time=(\d+)", l)[1]) for l in (d / "sbatch.log").read_text().splitlines()]
-    assert times == [240, 120, 15, 240, 240, 240, 240, 240, 60]
+    assert times == [240, 240]
     (d / "maxwall").unlink()
     (d / "refuse").touch()  # another kind of refusal: stop at once and show it
     r = run("source slurm/lib.sh; submit_fit 12:00:00 x.sbatch")
-    assert r.returncode == 1 and "QOSMaxSubmitJobPerUserLimit" in r.stderr and (d / "refused").read_text() == "x\n"
+    assert r.returncode == 1 and "QOSMaxSubmitJobPerUserLimit" in r.stderr and "as many jobs" in r.stderr and (d / "refused").read_text() == "x\n"
 
 
 def test_time_limit_requeues_the_job(sh):

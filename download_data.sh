@@ -15,6 +15,9 @@ case "$MODE" in ""|--here|--status) ;; *) echo "usage: bash download_data.sh [--
 
 status() { local py="$VENV/bin/python"; [ -x "$py" ] || py=python3; "$py" -m solar_data.status data; }
 if [ "$MODE" = --status ]; then status; exit 0; fi
+if command -v squeue > /dev/null && squeue -h -u "$USER" -o "%j" | grep -qx train_all; then
+    echo "The training job is in the queue and uses this data. Wait until it finishes, or cancel it first: squeue -u $USER"; exit 1
+fi
 ensure_env
 
 if [ "$MODE" = "" ] && command -v sbatch > /dev/null; then

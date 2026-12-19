@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Train one model to the end, then evaluate it. Normally submitted by slurm/run_everything.sh. By hand:
+# Train one model to the end, then evaluate it. slurm/run_everything.sh trains all of them; this is for one model by hand:
 #   sbatch --partition=<gpu partition> slurm/train.sbatch detect configs/detect_rgb.yaml
 #SBATCH --job-name=train
 #SBATCH --gres=gpu:1

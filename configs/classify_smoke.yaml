@@ -1,0 +1,2 @@
+# Tiny synthetic run
+{name: smoke_cls, arch: resnet18, data: runs/smoke_data/cls, size: [80, 48], batch: 16, epochs: 2, lr: 0.0005, warmup_epochs: 0, pretrained: false}

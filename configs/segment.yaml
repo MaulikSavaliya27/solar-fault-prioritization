@@ -1,0 +1,11 @@
+# Stage 3: U-Net with a ResNet-34 encoder
+name: seg_unet
+data: data/merged/el_seg
+size: 512
+batch: 8
+epochs: 80
+patience: 20
+lr: 0.0003
+weight_decay: 0.01
+warmup_epochs: 2
+seed: 0

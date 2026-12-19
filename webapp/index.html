@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%231b64be' d='M1 3h14v10H1z'/%3E%3Cpath stroke='%23fff' d='M1 8h14M6 3v10M10.500 3v10'/%3E%3C/svg%3E">
+<title>Solar fault prioritization</title>
+<style>
+:root{color-scheme:light dark;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--line:#e0e0e0;--accent:#1b64be;--on-accent:#fff;--hover:#eef4fc}
+@media (prefers-color-scheme:dark){:root{--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#a5a5a5;--line:#383838;--accent:#84b9f3;--on-accent:#0b0b0b;--hover:#22303f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1160px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:26px;line-height:1.25;margin:0 0 4px}
+h2{font-size:18px;margin:0 0 12px}
+p{margin:0}
+.sub,.note{color:var(--ink2)}
+.sub{margin-bottom:24px}
+form,section{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:20px}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;align-items:end}
+label{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+input,select,button{font:inherit;width:100%;min-height:44px;padding:8px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+button{cursor:pointer;font-weight:600}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+details{grid-column:1/-1}
+summary{cursor:pointer;color:var(--accent)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:12px}
+#status{margin:16px 0;min-height:24px}
+#status.error{color:#b3261e;font-weight:600}
+@media (prefers-color-scheme:dark){#status.error{color:#ff9a92}}
+#result{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+#result[hidden]{display:none}
+canvas{display:block;width:100%;height:auto;border-radius:4px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:640px}
+th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--ink2);font-weight:600}
+td.num,th.num{text-align:right;padding-right:20px;font-variant-numeric:tabular-nums}
+tbody tr{cursor:pointer}
+tbody tr:hover,tbody tr.on{background:var(--hover)}
+.head{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.head h2{margin:0}.head button{width:auto}
+.foot{margin-top:24px;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>Solar fault prioritization</h1>
+<p class="sub">Upload a solar panel image to get its faults, most important first.</p>
+<form id="form">
+  <div><label for="mode">Image type</label><select id="mode" name="mode">
+    <option value="thermal_field">Thermal photo of many panels</option>
+    <option value="thermal_module">Thermal image of one panel</option>
+    <option value="el_cell">EL image of one cell</option>
+    <option value="rgb">Normal colour photo (finds panels only)</option></select></div>
+  <div><label for="file">Image, up to 20 MB</label><input id="file" name="file" type="file" accept=".jpg,.jpeg,.png,.bmp,.tif,.tiff" required></div>
+  <div><button class="primary" id="go">Analyse image</button></div>
+  <details><summary>Compare with an earlier inspection</summary>
+    <div class="row">
+      <div><label for="previous">Earlier report (JSON)</label><input id="previous" name="previous" type="file" accept=".json"></div>
+      <div><label for="days">Days since then</label><input id="days" name="days" type="number" min="1" max="36499" value="365"></div>
+    </div></details>
+</form>
+<p id="status" role="status" aria-live="polite"></p>
+<div id="result" hidden>
+  <section><h2 id="summary"></h2><canvas id="view" role="img" aria-label="Uploaded image with numbered faults"></canvas><p class="note" id="notes"></p></section>
+  <section id="list"><div class="head"><h2>Maintenance list</h2><button type="button" id="save">Download report</button></div>
+    <div class="scroll"><table><thead><tr><th class="num">Rank</th><th>Fault</th><th>Priority</th><th class="num">Score</th><th class="num">Area</th><th>What to do</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+</div>
+<p class="note foot">Results come from a research model and can be wrong. A qualified technician should confirm every fault. Images are not stored.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const COLOR={urgent:'#dc3c3d',high:'#f18a59',medium:'#fbb315',low:'#338ced'};
+let report=null,image=null,picked=null;
+const NAMES={shading_vegetation:'Shading or vegetation',substring_bypass_diode:'Substring or bypass diode',dark_inactive:'Dark, inactive area'};
+const words=s=>{if(NAMES[s])return NAMES[s];s=s.replaceAll('_',' ');return s[0].toUpperCase()+s.slice(1)};
+function status(text,error){$('status').textContent=text;$('status').className=error?'error':''}
+fetch('api/health').then(r=>r.json()).then(h=>{
+  for(const o of $('mode').options)if(!h.modes[o.value]){o.disabled=true;o.textContent+=' (not available yet)'}
+  const first=[...$('mode').options].find(o=>!o.disabled);
+  if(first)$('mode').value=first.value;else{status('No trained models are installed yet.',true);$('go').disabled=true}
+}).catch(()=>status('The server is not responding.',true));
+$('form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const data=new FormData($('form'));
+  if(!$('previous').files.length){data.delete('previous');data.delete('days')}
+  $('go').disabled=true;$('result').hidden=true;status('Analysing the image. This can take up to a minute.');
+  try{
+    const r=await fetch('api/analyze',{method:'POST',body:data});
+    const body=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(typeof body.detail==='string'?body.detail:'The analysis failed. Please try again.');
+    report=body;picked=null;
+    image=await createImageBitmap($('file').files[0]).catch(()=>null);
+    show();status('');
+  }catch(err){status(err.message,true)}
+  $('go').disabled=false;
+});
+function show(){
+  const n=report.faults.length,p=report.panels;
+  $('summary').textContent=report.mode==='rgb'?`${p} panel${p===1?'':'s'} found`:`${n} fault${n===1?'':'s'} in ${p} ${report.mode==='el_cell'?'cell':'panel'}${p===1?'':'s'}`;
+  $('notes').textContent=report.notes.join(' ');
+  $('list').hidden=report.mode==='rgb'||!n;
+  $('rows').replaceChildren(...report.faults.map(f=>{
+    const tr=document.createElement('tr');tr.tabIndex=0;
+    const cells=[f.rank,words(f.fault)+(f.needs_review?' (uncertain, check by eye)':''),words(f.band),f.score.toFixed(0),(f.area*100).toFixed(0)+'%',f.advice.action+' '+f.advice.check];
+    cells.forEach((c,i)=>{const td=document.createElement('td');td.textContent=c;if([0,3,4].includes(i))td.className='num';tr.append(td)});
+    const pick=()=>{picked=picked===f.rank?null:f.rank;[...$('rows').children].forEach((r,i)=>r.classList.toggle('on',report.faults[i].rank===picked));draw()};
+    tr.onclick=pick;tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick()}};
+    return tr}));
+  $('result').hidden=false;draw();
+}
+function draw(){
+  const c=$('view'),k=Math.max(1,900/report.width);c.width=report.width*k;c.height=report.height*k;
+  const g=c.getContext('2d');
+  if(image)g.drawImage(image,0,0,c.width,c.height);else{g.fillStyle='#444';g.fillRect(0,0,c.width,c.height)}
+  const u=c.width/900,box=b=>g.strokeRect(b[0]*k,b[1]*k,(b[2]-b[0])*k,(b[3]-b[1])*k);
+  if(report.mode==='rgb'||report.mode==='thermal_field'){g.lineWidth=u;g.strokeStyle='rgba(255,255,255,.65)';report.panel_boxes.forEach(box)}
+  g.font=`600 ${13*u}px system-ui,sans-serif`;g.textBaseline='top';
+  for(const f of [...report.faults].reverse()){
+    g.globalAlpha=picked&&picked!==f.rank?.25:1;g.strokeStyle=COLOR[f.band];g.lineWidth=(picked===f.rank?5:2.5)*u;box(f.box);
+    const t=String(f.rank),w=g.measureText(t).width+8*u,x=f.box[0]*k,y=f.box[1]*k;
+    g.fillStyle='#191919';g.fillRect(x,y,w,18*u);g.fillStyle='#fff';g.fillText(t,x+4*u,y+3*u);
+  }
+  g.globalAlpha=1;
+}
+$('save').onclick=()=>{
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
+  a.download='solar-fault-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+</script>
+</body>
+</html>

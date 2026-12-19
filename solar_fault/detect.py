@@ -12,12 +12,14 @@ import argparse
 import json
 import os
 import re
+import shutil
 from pathlib import Path
 
 import yaml
 
+from .trainer import STOPPED, with_smaller_batches
+
 CITY = {"004": "cross_city", "005": "cross_city", "006": "cross_city", "031": "cross_city"}  # the rest: Ningbo
-STOPPED = 75  # exit code of a deliberate early stop (--stop-after)
 
 
 def load_config(path: Path) -> dict:
@@ -32,6 +34,20 @@ def run_dir(cfg: dict, runs: Path) -> Path:
     return (runs / cfg["name"]).resolve()
 
 
+def restore_checkpoint(last: Path) -> None:
+    """Replace last.pt with its backup if it cannot be read."""
+    import torch
+
+    bak = last.with_name("last.bak")
+    if not bak.exists():
+        return
+    try:
+        torch.load(last, map_location="cpu", weights_only=False)  # our own file
+    except Exception as e:
+        print(f"last.pt is damaged ({type(e).__name__}), using the backup", flush=True)
+        shutil.copyfile(bak, last)
+
+
 def train(cfg: dict, runs: Path, stop_after: int = 0) -> Path:
     from ultralytics import YOLO
 
@@ -42,25 +58,35 @@ def train(cfg: dict, runs: Path, stop_after: int = 0) -> Path:
         return best
     if not Path(cfg["data"]).exists():
         raise SystemExit(f"{cfg['data']} not found; build the data first (run_all.sh)")
-    resume = last.exists()
-    if not resume and cfg["model"].startswith("runs/"):  # fine-tuning from an earlier stage
+    restore_checkpoint(last)
+    if not last.exists() and cfg["model"].startswith("runs/"):  # fine-tuning from an earlier stage
         base = runs / Path(cfg["model"]).relative_to("runs")
         if not (base.parent.parent / ".complete").exists():
             raise SystemExit(f"{base} is missing or its run has not finished; train that stage first")
         cfg = {**cfg, "model": str(base)}
-    print(f"{'resuming ' + str(last) if resume else 'starting from ' + cfg['model']}", flush=True)
-    model = YOLO(str(last) if resume else cfg["model"])
-    if stop_after:
-        def stop(trainer):
-            if trainer.epoch + 1 >= stop_after:
+    args = {"workers": int(os.environ.get("SLURM_CPUS_PER_TASK", 4)), **cfg["train"]}
+
+    def run(batch):
+        resume = last.exists()
+        print(f"{'resuming ' + str(last) if resume else 'starting from ' + cfg['model']}", flush=True)
+        model = YOLO(str(last) if resume else cfg["model"])
+
+        def saved(trainer):
+            tmp = last.with_name("last.bak.tmp")  # second copy, in case a kill interrupts the next save
+            shutil.copyfile(last, tmp)
+            os.replace(tmp, last.with_name("last.bak"))
+            if stop_after and trainer.epoch + 1 >= stop_after:
                 print(f"stopping on purpose after epoch {trainer.epoch + 1}", flush=True)
                 os._exit(STOPPED)
-        model.add_callback("on_model_save", stop)
-    args = {"workers": int(os.environ.get("SLURM_CPUS_PER_TASK", 4)), **cfg["train"]}
-    if resume:
-        model.train(resume=True, workers=args["workers"])
-    else:
-        model.train(data=cfg["data"], project=str(out.parent), name=out.name, exist_ok=True, save_period=-1, **args)
+        model.add_callback("on_model_save", saved)
+        if resume:
+            model.train(resume=True, workers=args["workers"], batch=batch)
+        else:
+            model.train(data=cfg["data"], project=str(out.parent), name=out.name, exist_ok=True, save_period=-1,
+                        **{**args, "batch": batch})
+
+    with_smaller_batches(run, args.get("batch", 16))
+    last.with_name("last.bak").unlink(missing_ok=True)
     (out / ".complete").touch()
     return best
 

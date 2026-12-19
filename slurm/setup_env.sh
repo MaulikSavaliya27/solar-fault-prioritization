@@ -12,7 +12,7 @@ source "$VENV/bin/activate"
 case "${1:-}" in
   data) pip install --no-cache-dir -r requirements.txt ;;
   train)
-    if [ -n "${PYTORCH_MODULE:-}" ]; then pip install --no-cache-dir ultralytics
+    if [ -n "${PYTORCH_MODULE:-}" ]; then grep -v '^torch' requirements-train.txt | pip install --no-cache-dir -r /dev/stdin
     else pip install --no-cache-dir -r requirements-train.txt; fi
     source slurm/env.sh
     # fetch starting weights here, because compute nodes may have no internet
@@ -21,7 +21,9 @@ from ultralytics import YOLO, settings
 settings.update({"sync": False})
 for w in ("yolo11n.pt", "yolo11m.pt"):
     YOLO(w)
-import torch
+import torch, torchvision
+for m in ("convnext_tiny", "resnet18", "resnet34"):
+    getattr(torchvision.models, m)(weights="DEFAULT")
 print("torch", torch.__version__, "built for CUDA", torch.version.cuda)
 PY
     ;;

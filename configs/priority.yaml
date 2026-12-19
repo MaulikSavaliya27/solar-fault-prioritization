@@ -1,0 +1,26 @@
+# Priority score (0-100). No dataset has a true priority label, so every number here is an
+# engineering judgement to be reviewed by someone with PV maintenance experience.
+#
+#   score = 100 * (w_severity * severity + w_area * affected_area + w_worsening * worsening)
+#
+# Without an earlier inspection the worsening weight is shared out over the other two.
+# 'floor' is the lowest score a fault can get, for faults with a safety risk.
+weights: {severity: 0.5, area: 0.3, worsening: 0.2}
+bands: {urgent: 70, high: 50, medium: 30, low: 0}
+review_below_confidence: 0.6   # less certain predictions are flagged for a person to check
+
+# area: share of the module affected, used when the model gives only a class (thermal crops).
+# A common module has 60 cells in 3 substrings.
+faults:
+  normal:                 {severity: 0.0,  area: 0.0,   floor: 0,  why: no fault found}
+  soiling:                {severity: 0.25, area: 0.3,   floor: 0,  why: lost output that cleaning can restore}
+  shading_vegetation:     {severity: 0.35, area: 0.3,   floor: 0,  why: lost output; long-lasting shade can cause hotspots}
+  cracking:               {severity: 0.6,  area: 0.1,   floor: 0,  why: permanent damage that can spread with heat and wind load}
+  single_cell_hotspot:    {severity: 0.6,  area: 0.017, floor: 45, why: "local overheating, 1 of 60 cells; can burn the backsheet"}
+  multi_cell_hotspot:     {severity: 0.75, area: 0.1,   floor: 60, why: several overheated cells; higher burn and fire risk}
+  substring_bypass_diode: {severity: 0.7,  area: 0.333, floor: 50, why: 1 of 3 substrings lost; the diode may be overheating}
+  multi_substring:        {severity: 0.8,  area: 0.667, floor: 60, why: 2 or more substrings lost}
+  module_offline:         {severity: 0.85, area: 1.0,   floor: 60, why: the whole module gives no power; possible wiring fault}
+  # EL faults: area is measured from the predicted mask instead
+  crack:                  {severity: 0.6,  area: null,  floor: 0,  why: cell cracks can isolate parts of the cell over time}
+  dark_inactive:          {severity: 0.7,  area: null,  floor: 0,  why: this part of the cell no longer produces power}

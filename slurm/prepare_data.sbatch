@@ -16,6 +16,9 @@
 #SBATCH --mem=16G
 #SBATCH --time=24:00:00
 #SBATCH --output=logs/prepare_data_%j.out
+#SBATCH --requeue
+#SBATCH --open-mode=append
+#SBATCH --signal=B:USR1@300
 ##SBATCH --partition=cpu
 ##SBATCH --account=your_account
 
@@ -24,14 +27,11 @@ cd "${SLURM_SUBMIT_DIR:-$(dirname "$0")/..}"
 mkdir -p logs
 [ -f "$HOME/venv/bin/activate" ] && source "$HOME/venv/bin/activate"
 
+source slurm/lib.sh
 echo "node: $(hostname)  start: $(date)"
 if ! python3 -I -c "import urllib.request; urllib.request.urlopen('https://zenodo.org', timeout=20)" 2>/dev/null; then
-    echo "ERROR: this compute node cannot reach zenodo.org (no internet)."
-    echo "Run 'bash run_all.sh data' on the login / data-transfer node inside tmux instead."
+    echo "ERROR: this compute node cannot reach zenodo.org (no internet, or Zenodo is down)."
+    echo "If it stays that way, cancel the jobs and run: bash slurm/run_everything.sh --prep-on-login  (inside tmux)"
     exit 1
 fi
-
-bash run_all.sh data "${PROFILE:-quota25}"
-rc=$?
-echo "end: $(date)  exit code: $rc"
-exit $rc
+run_or_requeue bash run_all.sh data "${PROFILE:-quota25}"

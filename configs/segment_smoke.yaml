@@ -1,0 +1,2 @@
+# Tiny synthetic run
+{name: smoke_seg, data: runs/smoke_data/seg, size: 128, batch: 4, epochs: 2, lr: 0.001, warmup_epochs: 0, pretrained: false}

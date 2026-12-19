@@ -1,0 +1,13 @@
+# Fixed advice per fault, used when no language model is available. General guidance only:
+# have it reviewed by a qualified PV technician, and follow the module maker's manual.
+normal: {action: No action needed., check: Inspect again at the next routine visit.}
+soiling: {action: Clean the module., check: Compare output before and after cleaning; look for a cause such as dust or birds.}
+shading_vegetation: {action: Remove the source of shade or cut back vegetation., check: Take a new thermal image without shade to rule out a hotspot.}
+cracking: {action: Inspect the glass and cells up close and plan a replacement if confirmed., check: Confirm with an EL image; check for water inside the module.}
+single_cell_hotspot: {action: Inspect the hot cell on site., check: Look for dirt or shade first; then check the backsheet for burns and measure the I-V curve.}
+multi_cell_hotspot: {action: Inspect soon and consider isolating the module., check: Look for burns on the backsheet and junction box; measure the I-V curve.}
+substring_bypass_diode: {action: Test the bypass diodes and the junction box., check: Measure module voltage; a loss of about one third points to one substring.}
+multi_substring: {action: Test the bypass diodes and the junction box; a replacement is likely., check: Measure module voltage and the I-V curve.}
+module_offline: {action: Check connectors, cables and fuses for this module and its string., check: Confirm whether the module or the whole string has no current.}
+crack: {action: Record the crack and compare it at the next inspection., check: Repeat the EL image; replace the module if dark areas grow around the crack.}
+dark_inactive: {action: Measure the module output and plan a replacement if the loss is confirmed., check: Repeat the EL image at the same current to rule out a contact problem.}

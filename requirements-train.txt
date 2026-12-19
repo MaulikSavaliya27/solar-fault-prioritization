@@ -2,3 +2,8 @@
 torch
 torchvision
 ultralytics
+matplotlib
+nbformat
+nbclient
+nbconvert
+ipykernel

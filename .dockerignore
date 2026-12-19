@@ -1,0 +1,7 @@
+.git
+runs
+data
+logs
+tests
+notebooks
+**/__pycache__

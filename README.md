@@ -2,8 +2,15 @@
 
 Turns solar-panel images (thermal, EL, RGB) into a ranked maintenance list.
 
-**Status:** data pipeline and stage 1 (panel detection) are written. Fault classification, segmentation, history,
-manual search, scoring and recommendations come next.
+**Status:** written: the data pipeline, all three models (panel detection, fault classification, damage segmentation), the priority
+score, the notebook and the web app. Still to come: manual search and advice written by a language model.
+
+| Part | Where |
+| --- | --- |
+| Models from structure to evaluation | `notebooks/solar_fault_models.ipynb` |
+| One command for the whole cluster run | `slurm/run_everything.sh` |
+| Scoring rules and advice, editable | `configs/priority.yaml`, `configs/advice.yaml` |
+| Web app and how to deploy it | `webapp/`, `docs/web_deployment.md` |
 
 | Set | Task | Sources |
 | --- | --- | --- |
@@ -15,22 +22,24 @@ manual search, scoring and recommendations come next.
 
 ## Run on the cluster (20 GB soft / 25 GB hard quota)
 
-From the login node, in the repo folder. Find partition names with `sinfo`.
+From the login node, in the repo folder:
 
 ```bash
-bash slurm/check_cluster.sh                                # 1. look at the cluster
-bash slurm/setup_env.sh data                               # 2. small packages
-mkdir -p logs && sbatch slurm/prepare_data.sbatch          # 3. build the data; resubmit if it stops
-tail -f logs/prepare_data_*.out                            #    must end with "ALL DONE"
-bash slurm/setup_env.sh train                              # 4. PyTorch + YOLO, only after the data is built
-sbatch --partition=GPU_PARTITION slurm/smoke.sbatch        # 5. must end with "SMOKE PASSED"
-sbatch --partition=GPU_PARTITION slurm/train_det.sbatch    # 6. RGB detector
-sbatch --partition=GPU_PARTITION slurm/train_det.sbatch configs/detect_thermal.yaml   # 7. after 6 finishes
+bash slurm/check_cluster.sh        # look at the cluster first
+bash slurm/run_everything.sh       # submit everything; you can log out afterwards
+squeue -u $USER                    # watch it
 ```
 
-- If compute nodes have no internet, step 3 says so. Run `bash run_all.sh` on the login node inside `tmux` instead.
-- If the cluster has a PyTorch module, run `export PYTORCH_MODULE=<name>` before step 2. This saves 5-7 GB.
-- If a job is rejected for its time limit, add for example `--time=12:00:00`. Training resumes where it stopped.
+The jobs run in this order, each starting when the one it needs is finished:
+build data, install PyTorch, short test of all models, training (classifier, baseline, segmentation and RGB detector side by side,
+then the thermal detector), report. Results: `runs/report/solar_fault_models.html` and the weights in `models/`.
+
+- **It keeps going by itself.** Before a time limit, a job saves, goes back in the queue and resumes. After a node failure Slurm restarts
+  it. After an error it retries 3 times and then stops with a message in `logs/`, so a real bug does not use up GPU hours.
+- **Running the command again is safe.** Finished work is skipped.
+- If compute nodes have no internet: `bash slurm/run_everything.sh --prep-on-login`, inside `tmux`.
+- To choose the partition: `PARTITION=<name> bash slurm/run_everything.sh`.
+- If the cluster has a PyTorch module, run `export PYTORCH_MODULE=<name>` first. This saves 5-7 GB.
 
 Expected disk use (estimates): about 14 GB while building data, 15-18 GB while training. Storage limits are in
 `configs/storage_quota25.env`. The log prints a size projection after each PVIS-10K station. If it is above 7 GB, cancel the
@@ -73,4 +82,5 @@ Archives are extracted each into its own folder. Absolute paths, `..` paths, sym
 
 ## Tests
 
-`pip install pytest && python -m pytest`. They cover the official splits, storage limits, resuming, and rebuilding.
+`pip install pytest httpx fastapi python-multipart && python -m pytest`. They cover the data rules, resuming, metrics, scoring, the web app,
+and the Slurm chain (with stand-ins for the Slurm commands).

@@ -2,6 +2,7 @@
 # Read-only summary of the cluster. Run on the login node: bash slurm/check_cluster.sh
 echo "== partitions (name, time limit, GPUs, CPUs, memory MB, state)"; sinfo -o "%P %l %G %c %m %a" 2>&1
 echo; echo "== accounts and limits"; sacctmgr -nP show assoc user="$USER" format=account,partition,qos,maxjobs 2>&1 | head
+echo; echo "== limits per user (QOS)"; sacctmgr show qos format=name,maxwall,maxsubmitpu,maxjobspu,maxtrespu%40 2>&1 | head -20
 echo; echo "== quota"; quota -s 2>&1
 echo; echo "== filesystems"; df -h "$HOME" /scratch /work /data /project 2>/dev/null
 echo; echo "== software"; python3 --version; python3 -c "import venv, ensurepip; print('venv ok')" 2>&1 | tail -1

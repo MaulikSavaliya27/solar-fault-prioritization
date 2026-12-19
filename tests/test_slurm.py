@@ -9,7 +9,10 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 STUBS = {
-    "sbatch": 'n=$(($(cat n 2>/dev/null || echo 100) + 1)); echo $n > n; echo "$n $*" >> sbatch.log; echo "$n;cluster"',
+    "sbatch": 'for a in "$@"; do case "$a" in --time=*) t="${a#--time=}";; esac; done; '
+              'if [ "$t" -gt "$(cat maxwall 2>/dev/null || echo 99999)" ]; then '
+              'echo "sbatch: error: QOSMaxWallDurationPerJobLimit" >&2; exit 1; fi; '
+              'if [ -f refuse ]; then echo "sbatch: error: QOSMaxSubmitJobPerUserLimit (time limits)" >&2; echo x >> refused; exit 1; fi; n=$(($(cat n 2>/dev/null || echo 100) + 1)); echo $n > n; echo "$n $*" >> sbatch.log; echo "$n;cluster"',
     "sinfo": 'case "$*" in *%G*) echo "cpu* (null) up"; echo "gpuq gpu:a100:2 up";; *gpuq*) echo "gpuq 12:00:00";; '
              '*) echo "cpu* infinite"; echo "gpuq 12:00:00";; esac',
     "squeue": "cat queue 2>/dev/null; true",
@@ -51,8 +54,8 @@ def test_chain_order(sh):
     assert dep["prepare_data"] == "" and dep["setup_train"] == f"afterany:{i['prepare_data']}"
     assert dep["smoke"] == f"afterok:{i['setup_train']}" and dep["det_thermal"] == f"afterok:{i['det_rgb']}"
     for k in ("cls_convnext", "cls_resnet18", "seg_unet", "det_rgb"):
-        assert dep[k] == f"afterok:{i['smoke']}" and "--time=12:00:00" in jobs[k][2] and "--partition=gpuq" in jobs[k][2]
-    assert "--time=2-00:00:00" in jobs["prepare_data"][2] and "gpuq" not in jobs["prepare_data"][2]
+        assert dep[k] == f"afterok:{i['smoke']}" and "--time=720 " in jobs[k][2] and "--partition=gpuq" in jobs[k][2]
+    assert "--time=2880 " in jobs["prepare_data"][2] and "gpuq" not in jobs["prepare_data"][2]
     assert dep["report"].startswith("afterany:") and dep["report"].count(":") == 5
 
 
@@ -71,13 +74,28 @@ def test_download_command(sh):
     (d / "run_all.sh").write_text('echo "$PYTHON $*" >> run_all.log; exit 1\n', newline="\n")
     r = run("bash download_data.sh")
     assert r.returncode == 0, r.stdout + r.stderr
-    assert "--time=2-00:00:00" in (d / "sbatch.log").read_text() and "data job 101." in r.stdout
+    assert "--time=2880 " in (d / "sbatch.log").read_text() and "data job 101." in r.stdout
     r = run("bash download_data.sh --here", PROFILE="quota50")
     assert r.returncode == 1  # a failed download is not reported as success
     assert (d / "run_all.log").read_text() == "venv/bin/python data quota50\n"
     assert (d / "python.log").read_text() == "-m solar_data.status data\n"
     (d / "queue").write_text("prepare_data\n")
     assert run("bash download_data.sh").returncode == 1 and len((d / "sbatch.log").read_text().splitlines()) == 1
+
+
+def test_shorter_times_are_tried_when_refused(sh):
+    run, d = sh
+    for t, m in {"2-00:00:00": 2880, "1-12:30:00": 2190, "12:00:00": 720, "30:00": 30, "45": 45}.items():
+        assert run(f"source slurm/lib.sh; minutes {t}").stdout.strip() == str(m)
+    (d / "maxwall").write_text("240")
+    r = run("bash slurm/run_everything.sh")
+    assert r.returncode == 0, r.stdout + r.stderr
+    times = [int(re.search(r"--time=(\d+)", l)[1]) for l in (d / "sbatch.log").read_text().splitlines()]
+    assert times == [240, 120, 15, 240, 240, 240, 240, 240, 60]
+    (d / "maxwall").unlink()
+    (d / "refuse").touch()  # another kind of refusal: stop at once and show it
+    r = run("source slurm/lib.sh; submit_fit 12:00:00 x.sbatch")
+    assert r.returncode == 1 and "QOSMaxSubmitJobPerUserLimit" in r.stderr and (d / "refused").read_text() == "x\n"
 
 
 def test_time_limit_requeues_the_job(sh):

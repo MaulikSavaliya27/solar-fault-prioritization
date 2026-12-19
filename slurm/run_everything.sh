@@ -24,30 +24,29 @@ if [ -z "${PARTITION:-}" ]; then
 fi
 # longest time the partition allows; jobs requeue themselves when it runs out
 TIME="${TIME:-$(limit_of "$PARTITION")}"
-echo "GPU partition: $PARTITION, time per run: $TIME"
+echo "GPU partition: $PARTITION, longest time per run: $TIME"
 # jobs whose requirement failed for good are removed instead of waiting forever
-GPU=(--parsable --kill-on-invalid-dep=yes --partition="$PARTITION")
-CPU=(--parsable --kill-on-invalid-dep=yes ${CPU_PARTITION:+--partition=$CPU_PARTITION} --export="ALL,PROFILE=${PROFILE:-quota25}")
-submit() { local id; id="$(sbatch "$@")" || { echo "sbatch refused: $*" >&2; return 1; }; echo "${id%%;*}"; }
+GPU=(--kill-on-invalid-dep=yes --partition="$PARTITION")
+CPU=(--kill-on-invalid-dep=yes ${CPU_PARTITION:+--partition=$CPU_PARTITION} --export="ALL,PROFILE=${PROFILE:-quota25}")
 
 [ -d "${VENV:-$HOME/venv}" ] || bash slurm/setup_env.sh data
 if [ $PREP_LOGIN = 1 ]; then
     bash run_all.sh data "${PROFILE:-quota25}" || echo "Some data is missing (see above). Models whose data is complete will still train."
     bash slurm/setup_env.sh train
-    SMOKE=$(submit "${GPU[@]}" slurm/smoke.sbatch)
+    SMOKE=$(submit_fit 15 "${GPU[@]}" slurm/smoke.sbatch)
 else
-    DATA=$(submit "${CPU[@]}" --time="$(limit_of "${CPU_PARTITION:-}")" slurm/prepare_data.sbatch)
+    DATA=$(submit_fit "$(limit_of "${CPU_PARTITION:-}")" "${CPU[@]}" slurm/prepare_data.sbatch)
     # afterany: if one download is blocked, the models whose own data is complete still train
-    SETUP=$(submit "${CPU[@]}" --dependency=afterany:$DATA slurm/setup_train.sbatch)
-    SMOKE=$(submit "${GPU[@]}" --dependency=afterok:$SETUP slurm/smoke.sbatch)
+    SETUP=$(submit_fit 120 "${CPU[@]}" --dependency=afterany:$DATA slurm/setup_train.sbatch)
+    SMOKE=$(submit_fit 15 "${GPU[@]}" --dependency=afterok:$SETUP slurm/smoke.sbatch)
 fi
-train() { submit "${GPU[@]}" --time="$TIME" --job-name="$1" --dependency="afterok:$2" slurm/train.sbatch "$3" "$4"; }
+train() { submit_fit "$TIME" "${GPU[@]}" --job-name="$1" --dependency="afterok:$2" slurm/train.sbatch "$3" "$4"; }
 CLS=$(train cls_convnext "$SMOKE" classify configs/classify.yaml)
 BASE=$(train cls_resnet18 "$SMOKE" classify configs/classify_baseline.yaml)
 SEG=$(train seg_unet "$SMOKE" segment configs/segment.yaml)
 RGB=$(train det_rgb "$SMOKE" detect configs/detect_rgb.yaml)
 THERMAL=$(train det_thermal "$RGB" detect configs/detect_thermal.yaml)
-REPORT=$(submit "${GPU[@]}" --dependency="afterany:$CLS:$BASE:$SEG:$RGB:$THERMAL" slurm/report.sbatch)
+REPORT=$(submit_fit 60 "${GPU[@]}" --dependency="afterany:$CLS:$BASE:$SEG:$RGB:$THERMAL" slurm/report.sbatch)
 
 echo "submitted. smoke test: $SMOKE, training: $CLS $BASE $SEG $RGB $THERMAL, report: $REPORT"
 echo "watch:    squeue -u $USER"

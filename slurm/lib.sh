@@ -34,3 +34,29 @@ limit_of() {
     case "$t" in infinite|n/a|"") t="2-00:00:00" ;; esac
     echo "$t"
 }
+
+# "2-00:00:00", "12:00:00", "30:00" or "45" -> minutes
+minutes() {
+    awk -v t="$1" 'BEGIN {
+        if (split(t, a, "-") == 2) { split(a[2], b, ":"); print a[1] * 1440 + b[1] * 60 + b[2]; exit }
+        n = split(t, b, ":"); print (n == 3) ? b[1] * 60 + b[2] : b[1] + 0 }'
+}
+
+# submit_fit TIME SBATCH_ARGUMENTS...   prints the job id
+# Many clusters have a limit per user (QOS) that is shorter than the partition's. If the time is refused, shorter
+# ones are tried. Jobs continue where they stopped, so a short limit only means more restarts.
+submit_fit() {
+    local start m id err; start="$(minutes "$1")"; shift
+    err="$(mktemp)"
+    for m in "$start" 2880 1440 720 480 360 240 180 120 60 30; do
+        if [ "$m" -gt "$start" ]; then continue; fi
+        if id="$(sbatch --parsable --time="$m" "$@" 2> "$err")"; then
+            [ "$m" = "$start" ] || echo "  this cluster allows $m minutes per run: the job will restart itself as often as needed" >&2
+            rm -f "$err"; echo "${id%%;*}"; return 0
+        fi
+        grep -qE 'WallDuration|Requested time limit' "$err" || break
+    done
+    cat "$err" >&2; rm -f "$err"
+    echo "Slurm refused the job. Show this message, and the output of: sacctmgr show qos format=name,maxwall,maxsubmitpu,maxjobspu,maxtrespu%40" >&2
+    return 1
+}

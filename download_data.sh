@@ -23,9 +23,8 @@ if [ "$MODE" = "" ] && command -v sbatch > /dev/null; then
         echo "The data job is already in the queue: squeue -u $USER"; exit 1
     fi
     mkdir -p logs
-    ID="$(sbatch --parsable ${CPU_PARTITION:+--partition=$CPU_PARTITION} --time="$(limit_of "${CPU_PARTITION:-}")" \
+    ID="$(submit_fit "${TIME:-$(limit_of "${CPU_PARTITION:-}")}" ${CPU_PARTITION:+--partition=$CPU_PARTITION} \
         --export="ALL,PROFILE=${PROFILE:-quota25}" slurm/prepare_data.sbatch)"
-    ID="${ID%%;*}"
     echo "Submitted data job $ID. You can log out; it continues by itself."
     echo "  watch:   tail -f logs/prepare_data_$ID.out"
     echo "  status:  bash download_data.sh --status"

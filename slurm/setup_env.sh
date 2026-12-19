@@ -17,9 +17,15 @@ case "${1:-}" in
     source slurm/env.sh
     # fetch starting weights here, because compute nodes may have no internet
     python - <<'PY'
+from pathlib import Path
+from solar_data.common import download
 from ultralytics import YOLO, settings
 settings.update({"sync": False})
 for w in ("yolo11n.pt", "yolo11m.pt"):
+    try:  # the makers' own copy; works where github.com is blocked
+        download(f"https://huggingface.co/Ultralytics/YOLO11/resolve/main/{w}", Path(w), retries=3)
+    except Exception as e:
+        print(f"Hugging Face failed ({e}), trying GitHub")
     YOLO(w)
 import torch, torchvision
 for m in ("convnext_tiny", "resnet18", "resnet34"):

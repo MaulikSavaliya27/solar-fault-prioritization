@@ -42,6 +42,13 @@ def test_resume_equals_uninterrupted_run(job):
     assert (runs / "split/best.pt").stat().st_mtime_ns == before
 
 
+def test_incomplete_data_is_refused(tmp_path):
+    p = config(tmp_path, "x", arch="resnet18", size=[40, 24], batch=4, epochs=1, needs=str(tmp_path / ".ready"))
+    with pytest.raises(SystemExit) as e:
+        classify.train(p, tmp_path / "runs")
+    assert e.value.code == 78
+
+
 def test_f1_matches_hand_calculation():
     y, p = np.array([0, 0, 0, 1, 1, 2]), np.array([0, 0, 1, 1, 1, 0])
     m = classify.scores(classify.confusion(y, p, 3), ["a", "b", "c"])

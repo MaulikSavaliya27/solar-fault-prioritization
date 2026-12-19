@@ -2,6 +2,7 @@
 name: det_rgb
 model: yolo11m.pt
 data: data/merged/det_rgb/data.yaml
+needs: data/merged/.ready_det_rgb   # written by run_all.sh once every source is in
 eval_batch: 4
 train:
   epochs: 50

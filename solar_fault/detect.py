@@ -17,7 +17,7 @@ from pathlib import Path
 
 import yaml
 
-from .trainer import STOPPED, with_smaller_batches
+from .trainer import STOPPED, require_ready, with_smaller_batches
 
 CITY = {"004": "cross_city", "005": "cross_city", "006": "cross_city", "031": "cross_city"}  # the rest: Ningbo
 
@@ -56,6 +56,7 @@ def train(cfg: dict, runs: Path, stop_after: int = 0) -> Path:
     if (out / ".complete").exists():
         print(f"{out} is already finished, skipping")
         return best
+    require_ready(cfg)
     if not Path(cfg["data"]).exists():
         raise SystemExit(f"{cfg['data']} not found; build the data first (run_all.sh)")
     restore_checkpoint(last)

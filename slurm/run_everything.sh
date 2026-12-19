@@ -36,12 +36,13 @@ submit() { local id; id="$(sbatch "$@")" || { echo "sbatch refused: $*" >&2; ret
 
 [ -d "${VENV:-$HOME/venv}" ] || bash slurm/setup_env.sh data
 if [ $PREP_LOGIN = 1 ]; then
-    bash run_all.sh data "${PROFILE:-quota25}"
+    bash run_all.sh data "${PROFILE:-quota25}" || echo "Some data is missing (see above). Models whose data is complete will still train."
     bash slurm/setup_env.sh train
     SMOKE=$(submit "${GPU[@]}" slurm/smoke.sbatch)
 else
     DATA=$(submit "${CPU[@]}" --time="$(limit_of "${CPU_PARTITION:-}")" slurm/prepare_data.sbatch)
-    SETUP=$(submit "${CPU[@]}" --dependency=afterok:$DATA slurm/setup_train.sbatch)
+    # afterany: if one download is blocked, the models whose own data is complete still train
+    SETUP=$(submit "${CPU[@]}" --dependency=afterany:$DATA slurm/setup_train.sbatch)
     SMOKE=$(submit "${GPU[@]}" --dependency=afterok:$SETUP slurm/smoke.sbatch)
 fi
 train() { submit "${GPU[@]}" --time="$TIME" --job-name="$1" --dependency="afterok:$2" slurm/train.sbatch "$3" "$4"; }

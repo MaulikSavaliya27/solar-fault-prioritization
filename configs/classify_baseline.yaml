@@ -2,6 +2,7 @@
 name: cls_resnet18
 arch: resnet18
 data: data/merged/thermal_cls
+needs: data/merged/.ready_thermal_cls   # written by run_all.sh once every source is in
 size: [160, 96]        # height, width: the 24x40 px originals, upscaled 4x
 batch: 128
 epochs: 40

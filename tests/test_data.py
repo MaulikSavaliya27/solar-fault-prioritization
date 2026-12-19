@@ -111,6 +111,7 @@ def test_eval_groups(tmp_path):
 FAKE = r'''#!/usr/bin/env bash
 echo "$*" >> calls.log
 case "$*" in
+  *"--sources ism"*) for k in ism suas_ir zenodo_det ctu; do mkdir -p data/raw/$k/x; touch data/raw/$k/x/.extracted; done ;;
   *"--sources pratt"*) [ -f fail_pratt ] && exit 1; mkdir -p data/raw/pratt ;;
   *merge_thermal_cls*) mkdir -p data/merged/thermal_cls; touch data/merged/thermal_cls/index.csv ;;
   *merge_el_seg*) mkdir -p data/merged/el_seg; echo built >> data/merged/el_seg/index.csv ;;
@@ -142,9 +143,22 @@ def test_run_all_rebuild_and_failures(tmp_path):
     (tmp_path / "fail_pratt").touch()  # a failed download must not replace the existing set
     r, calls = run()
     assert r.returncode == 1 and "merge_el_seg" not in calls
+    marks = lambda: {p.name[7:] for p in (tmp_path / "data/merged").glob(".ready_*")}
+    assert marks() == {"thermal_cls", "det_rgb", "det_thermal"}  # a blocked download holds back only its own model
     (tmp_path / "fail_pratt").unlink()
     r, calls = run()
     assert r.returncode == 0 and "merge_el_seg" in calls
     (tmp_path / "fail_pvis").touch()
     r, calls = run()
     assert r.returncode == 1 and "pvis10k" in r.stdout and "ALL DONE" not in r.stdout
+    assert marks() == {"thermal_cls", "el_seg", "det_thermal"}
+
+
+def test_pratt_zip_added_by_hand(tmp_path, monkeypatch):
+    from solar_data import download
+    monkeypatch.setattr(download.subprocess, "run", lambda *a, **k: pytest.fail("must not use git"))
+    (tmp_path / "downloads/pratt").mkdir(parents=True)
+    with zipfile.ZipFile(tmp_path / "downloads/pratt/BenchmarkELimages-main.zip", "w") as z:
+        z.writestr("BenchmarkELimages-main/dataset_20221008/el_images_train/a.png", b"x")
+    download.get_pratt(tmp_path)
+    assert next((tmp_path / "raw/pratt").rglob("dataset_20221008")).is_dir()

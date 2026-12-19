@@ -49,6 +49,9 @@ job, delete `data/merged/pvis10k_yolo`, set `PVIS_SIDE=1280` and resubmit. That 
 
 Manual downloads (the script prints what to do):
 - **MultiSolSegment**: get the files from https://doi.org/10.21948/2587738, put them in `data/downloads/multisolsegment/`, run `bash run_all.sh` again; it rebuilds `el_seg` with both sources.
+- **Pratt EL set, only if the cluster cannot reach github.com**: on a network that can, open
+  https://github.com/TheMakiran/BenchmarkELimages, choose Code > Download ZIP, and put the zip in `data/downloads/pratt/`. Then run
+  `bash slurm/run_everything.sh` again. Until then every other model still trains; only segmentation waits. Delete the zip afterwards.
 - **PVEL-AD**: after access, put the archive in `data/downloads/pvel_ad/`, run `bash run_all.sh` again. Check its size against your quota first.
 
 ## Check before training

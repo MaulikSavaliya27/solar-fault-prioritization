@@ -47,7 +47,7 @@ def test_chain_order(sh):
         jobs[key] = (line.split()[0], dep[1] if dep else "", line)
     i = {k: v[0] for k, v in jobs.items()}
     dep = {k: v[1] for k, v in jobs.items()}
-    assert dep["prepare_data"] == "" and dep["setup_train"] == f"afterok:{i['prepare_data']}"
+    assert dep["prepare_data"] == "" and dep["setup_train"] == f"afterany:{i['prepare_data']}"
     assert dep["smoke"] == f"afterok:{i['setup_train']}" and dep["det_thermal"] == f"afterok:{i['det_rgb']}"
     for k in ("cls_convnext", "cls_resnet18", "seg_unet", "det_rgb"):
         assert dep[k] == f"afterok:{i['smoke']}" and "--time=12:00:00" in jobs[k][2] and "--partition=gpuq" in jobs[k][2]
@@ -76,5 +76,8 @@ def test_failures_are_retried_three_times(sh):
     codes = [run("source slurm/lib.sh; run_or_requeue false; echo AFTER", SLEEP_AS="0").returncode for _ in range(4)]
     assert codes == [0, 0, 0, 1]
     assert (d / "scontrol.log").read_text().count("requeue") == 3
+    (d / "scontrol.log").unlink()
+    assert run("source slurm/lib.sh; run_or_requeue bash -c 'exit 78'", SLURM_JOB_ID="8").returncode == 1
+    assert not (d / "scontrol.log").exists()  # incomplete data is not retried
     r = run("source slurm/lib.sh; run_or_requeue true; echo AFTER")
     assert r.returncode == 0 and "AFTER" in r.stdout and not (d / "logs/.retries_7").exists()

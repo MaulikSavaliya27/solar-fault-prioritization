@@ -1,6 +1,7 @@
 # Stage 3: U-Net with a ResNet-34 encoder
 name: seg_unet
 data: data/merged/el_seg
+needs: data/merged/.ready_el_seg   # written by run_all.sh once every source is in
 size: 512
 batch: 8
 epochs: 80

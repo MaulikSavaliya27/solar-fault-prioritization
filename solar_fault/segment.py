@@ -16,7 +16,7 @@ from PIL import Image
 from torch.nn import functional as F
 
 from .models import UNetResNet34, gray_to_input
-from .trainer import autocast, cli, device, fit, load_config, with_smaller_batches, write_json
+from .trainer import autocast, cli, device, fit, load_config, require_ready, with_smaller_batches, write_json
 
 REQUIRED = ("name", "data", "size", "batch", "epochs", "lr")
 DAMAGE = ("crack", "dark_inactive")
@@ -91,6 +91,7 @@ def train(config: Path, runs: Path, stop_after: int = 0) -> None:
     if (out / ".complete").exists():
         print(f"{out} is already finished, skipping")
         return
+    require_ready(cfg)
     if not (root / "classes.yaml").exists():
         raise SystemExit(f"{root} not found; build the data first (run_all.sh)")
     classes, dev = yaml.safe_load((root / "classes.yaml").read_text())["classes"], device()

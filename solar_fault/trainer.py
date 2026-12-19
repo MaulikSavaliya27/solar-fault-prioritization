@@ -22,6 +22,17 @@ def device() -> torch.device:
     return torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
+NOT_READY = 78  # exit code when the data is incomplete: retrying the job would not help
+
+
+def require_ready(cfg: dict) -> None:
+    """Stop unless run_all.sh has marked this model's dataset as complete."""
+    if cfg.get("needs") and not Path(cfg["needs"]).exists():
+        print(f"{cfg['name']}: its dataset is not complete yet ({cfg['needs']} is missing). "
+              f"See the end of the prepare_data log, then run slurm/run_everything.sh again.", flush=True)
+        raise SystemExit(NOT_READY)
+
+
 def load_config(path: Path, required: tuple[str, ...]) -> dict:
     cfg = yaml.safe_load(Path(path).read_text())
     missing = [k for k in required if k not in cfg]

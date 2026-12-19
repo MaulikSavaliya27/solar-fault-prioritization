@@ -15,7 +15,7 @@ import torch
 from PIL import Image
 
 from .models import build_classifier, gray_to_input
-from .trainer import autocast, cli, device, fit, load_config, with_smaller_batches, write_json
+from .trainer import autocast, cli, device, fit, load_config, require_ready, with_smaller_batches, write_json
 
 REQUIRED = ("name", "arch", "data", "size", "batch", "epochs", "lr")
 
@@ -87,6 +87,7 @@ def train(config: Path, runs: Path, stop_after: int = 0) -> None:
     if (out / ".complete").exists():
         print(f"{out} is already finished, skipping")
         return
+    require_ready(cfg)
     if not (root / "classes.json").exists():
         raise SystemExit(f"{root} not found; build the data first (run_all.sh)")
     info = json.loads((root / "classes.json").read_text())

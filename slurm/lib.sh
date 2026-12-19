@@ -21,6 +21,7 @@ run_or_requeue() {
     trap - USR1
     [ $rc -eq 0 ] && { rm -f "$tries"; return 0; }
     echo "command failed (exit $rc): $*"
+    [ $rc -eq 78 ] && exit 1   # data not complete: a retry would not help
     echo x >> "$tries"
     if [ "$(wc -l < "$tries")" -le "${MAX_RETRIES:-3}" ]; then requeue_self; fi
     echo "GIVING UP after ${MAX_RETRIES:-3} retries. Fix the error above, then run 'bash slurm/run_everything.sh' again."

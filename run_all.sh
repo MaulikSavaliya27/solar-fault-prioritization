@@ -16,7 +16,12 @@ PY="${PYTHON:-$(command -v python3 || command -v python)}"
 FAILED=()
 step() { local name="$1"; shift; echo; echo "== $name"; "$@" || { echo "!! $name FAILED"; FAILED+=("$name"); return 1; }; }
 
-mkdir -p "$ROOT"
+# a set is marked ready only when all its sources are in, so training never starts on half a dataset
+have() { compgen -G "$ROOT/raw/$1/*/.extracted" > /dev/null; }
+ready() { local set="$1"; shift; if "$@"; then touch "$ROOT/merged/.ready_$set"; else FAILED+=("$set is incomplete"); fi; }
+
+mkdir -p "$ROOT/merged"
+rm -f "$ROOT"/merged/.ready_*
 echo "profile $PROFILE: PVIS-10K at $PVIS_SIDE px, max $PVIS_BUDGET GB; data folder max $DATA_LIMIT GB"
 quota -s 2>/dev/null || true
 
@@ -25,7 +30,8 @@ step "download small sets" "$PY" -m solar_data.download --root "$ROOT" --delete-
     --sources ism suas_ir zenodo_det ctu multisolsegment pvel_ad
 
 # 2. classification and segmentation sets
-step "thermal_cls" "$PY" -m solar_data.merge_thermal_cls --root "$ROOT" --out "$ROOT/merged/thermal_cls"
+CLS=0; DET=0
+step "thermal_cls" "$PY" -m solar_data.merge_thermal_cls --root "$ROOT" --out "$ROOT/merged/thermal_cls" && CLS=1
 
 # el_seg is rebuilt when a source was added since the last build (e.g. MultiSolSegment)
 SEG="$ROOT/merged/el_seg"
@@ -41,17 +47,20 @@ if [ "$(cat "$SEG/.sources" 2>/dev/null)" != "$WANT" ]; then
 fi
 
 # 3. full PVIS-10K, one station zip at a time (zip deleted after each station; resumable)
+PVIS=0
 step "pvis10k" "$PY" -m solar_data.pvis_stream --root "$ROOT" --out "$ROOT/merged/pvis10k_yolo" \
-    --max-side "$PVIS_SIDE" --budget-gb "$PVIS_BUDGET" --data-limit-gb "$DATA_LIMIT"
+    --max-side "$PVIS_SIDE" --budget-gb "$PVIS_BUDGET" --data-limit-gb "$DATA_LIMIT" && PVIS=1
 
 # 4. detection sets (det_rgb's data.yaml also points at the streamed PVIS-10K folders)
-step "det_rgb det_thermal" "$PY" -m solar_data.merge_detection --root "$ROOT" --out "$ROOT/merged" --sets det_rgb det_thermal
+step "det_rgb det_thermal" "$PY" -m solar_data.merge_detection --root "$ROOT" --out "$ROOT/merged" --sets det_rgb det_thermal && DET=1
 if [ -d "$ROOT/raw/pvel_ad" ]; then
     step "det_el" "$PY" -m solar_data.merge_detection --root "$ROOT" --out "$ROOT/merged" --sets det_el
 fi
-for f in thermal_cls/index.csv el_seg/index.csv det_rgb/data.yaml det_thermal/data.yaml; do
-    [ -f "$ROOT/merged/$f" ] || FAILED+=("missing $f")
-done
+cls_ok() { [ $CLS = 1 ] && have ism && have suas_ir; }
+seg_ok() { [ "$(cat "$SEG/.sources" 2>/dev/null)" = "$WANT" ]; }
+rgb_ok() { [ $DET = 1 ] && [ $PVIS = 1 ] && have ctu && [ -f "$ROOT/merged/det_rgb/data.yaml" ]; }
+thermal_ok() { [ $DET = 1 ] && have zenodo_det && have ctu && [ -f "$ROOT/merged/det_thermal/data.yaml" ]; }
+ready thermal_cls cls_ok; ready el_seg seg_ok; ready det_rgb rgb_ok; ready det_thermal thermal_ok
 
 echo; echo "== disk used"; du -sh "$ROOT"/*/* 2>/dev/null; du -sh "$ROOT"
 if [ ${#FAILED[@]} -gt 0 ]; then

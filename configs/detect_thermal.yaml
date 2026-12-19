@@ -2,6 +2,7 @@
 name: det_thermal
 model: runs/det_rgb/weights/best.pt
 data: data/merged/det_thermal/data.yaml
+needs: data/merged/.ready_det_thermal   # written by run_all.sh once every source is in
 eval_batch: 8
 train:
   epochs: 100

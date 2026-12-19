@@ -110,11 +110,17 @@ def get_zenodo(key: str, root: Path, max_files: int | None = None) -> None:
 
 
 def get_pratt(root: Path) -> None:
-    """Sparse git checkout of only the newest labelled release. No code in the repo is run."""
+    """Sparse git checkout of only the newest labelled release. No code in the repo is run.
+    Where github.com is blocked: download the repository as a zip elsewhere and put it in downloads/pratt/."""
+    manual = root / "downloads" / "pratt"
+    if manual.exists() and any(p.name.lower().endswith(ARCHIVE_SUFFIXES) for p in manual.iterdir()):
+        extract_all(manual, root / "raw" / "pratt")
+        return
     dest = root / "raw" / "pratt" / "BenchmarkELimages"
     if not dest.exists():
         dest.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run(["git", "clone", "--depth", "1", "--filter=blob:none", "--sparse", PRATT_REPO, str(dest)], check=True)
+    # --filter=blob:none fetches the images in this step
     subprocess.run(["git", "-C", str(dest), "sparse-checkout", "set", "--no-cone", f"/{PRATT_DIR}/"], check=True)
 
 

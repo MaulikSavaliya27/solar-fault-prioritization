@@ -27,3 +27,10 @@ run_or_requeue() {
     echo "GIVING UP after ${MAX_RETRIES:-3} retries. Fix the error above, then run 'bash slurm/run_everything.sh' again."
     exit 1
 }
+
+# longest run time a partition allows (no name = the default partition)
+limit_of() {
+    local t; t="$(sinfo -h ${1:+-p "$1"} -o '%P %l' | awk -v p="$1" 'p != "" || $1 ~ /\*/ {print $2; exit}')"
+    case "$t" in infinite|n/a|"") t="2-00:00:00" ;; esac
+    echo "$t"
+}

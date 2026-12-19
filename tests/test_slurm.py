@@ -21,6 +21,7 @@ STUBS = {
 @pytest.fixture
 def sh(tmp_path):
     shutil.copytree(REPO / "slurm", tmp_path / "slurm")
+    shutil.copy(REPO / "download_data.sh", tmp_path)
     for d in ("bin", "venv"):
         (tmp_path / d).mkdir()
     for name, body in STUBS.items():
@@ -59,6 +60,24 @@ def test_second_submit_is_refused_while_running(sh):
     run, d = sh
     (d / "queue").write_text("det_rgb\n")
     assert run("bash slurm/run_everything.sh").returncode == 1 and not (d / "sbatch.log").exists()
+
+
+def test_download_command(sh):
+    run, d = sh
+    (d / "venv/bin").mkdir()
+    py = d / "venv/bin/python"
+    py.write_text('#!/usr/bin/env bash\necho "$*" >> python.log\n', newline="\n")
+    py.chmod(0o755)
+    (d / "run_all.sh").write_text('echo "$PYTHON $*" >> run_all.log; exit 1\n', newline="\n")
+    r = run("bash download_data.sh")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "--time=2-00:00:00" in (d / "sbatch.log").read_text() and "data job 101." in r.stdout
+    r = run("bash download_data.sh --here", PROFILE="quota50")
+    assert r.returncode == 1  # a failed download is not reported as success
+    assert (d / "run_all.log").read_text() == "venv/bin/python data quota50\n"
+    assert (d / "python.log").read_text() == "-m solar_data.status data\n"
+    (d / "queue").write_text("prepare_data\n")
+    assert run("bash download_data.sh").returncode == 1 and len((d / "sbatch.log").read_text().splitlines()) == 1
 
 
 def test_time_limit_requeues_the_job(sh):

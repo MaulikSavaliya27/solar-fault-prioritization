@@ -154,6 +154,17 @@ def test_run_all_rebuild_and_failures(tmp_path):
     assert marks() == {"thermal_cls", "el_seg", "det_thermal"}
 
 
+def test_status(tmp_path, capsys):
+    from solar_data.status import report
+    for name, splits in {"thermal_cls": "train train val", "det_rgb": "train", "pvis10k_yolo": "train test"}.items():
+        (tmp_path / "merged" / name).mkdir(parents=True)
+        (tmp_path / "merged" / name / "index.csv").write_text("\n".join(["split", *splits.split()]) + "\n")
+    (tmp_path / "merged/.ready_thermal_cls").touch()
+    assert report(tmp_path) == {"thermal_cls": True, "el_seg": False, "det_rgb": False, "det_thermal": False}
+    rows = {l.split()[0]: l.split() for l in capsys.readouterr().out.splitlines() if l}
+    assert rows["thermal_cls"][-4:] == ["2", "1", "0", "READY"] and rows["det_rgb"][-5:] == ["2", "0", "1", "not", "complete"]
+
+
 def test_pratt_zip_added_by_hand(tmp_path, monkeypatch):
     from solar_data import download
     monkeypatch.setattr(download.subprocess, "run", lambda *a, **k: pytest.fail("must not use git"))

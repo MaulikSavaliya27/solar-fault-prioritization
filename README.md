@@ -22,7 +22,20 @@ score, the notebook and the web app. Still to come: manual search and advice wri
 
 ## Run on the cluster (20 GB soft / 25 GB hard quota)
 
-From the login node, in the repo folder:
+### 1. Get the data
+
+The images are not in this repository (over 30 GB). This one command downloads them from their original sources, shrinks them to fit
+the quota and merges them into the training sets:
+
+```bash
+git clone https://github.com/MaulikSavaliya27/solar-fault-prioritization.git && cd solar-fault-prioritization
+bash download_data.sh              # submits a Slurm job; add --here if compute nodes have no internet
+bash download_data.sh --status     # shows which sets are ready
+```
+
+### 2. Train
+
+This also runs step 1 if the data is not there yet. From the login node, in the repo folder:
 
 ```bash
 bash slurm/check_cluster.sh        # look at the cluster first

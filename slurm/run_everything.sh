@@ -9,12 +9,13 @@
 # Options: PARTITION=<gpu partition>  CPU_PARTITION=<partition for data>  TIME=<limit>  PROFILE=quota25|quota50
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source slurm/lib.sh
 mkdir -p logs runs
 PREP_LOGIN=0; [ "${1:-}" = "--prep-on-login" ] && PREP_LOGIN=1
 
 if squeue -h -u "$USER" -o "%j" 2>/dev/null | grep -qE '^(prepare_data|setup_train|smoke|det_rgb|det_thermal|cls_convnext|cls_resnet18|seg_unet|report)$'; then
     echo "Jobs from this project are already in the queue (see: squeue -u $USER)."
-    echo "Two copies would write to the same files. Cancel the old ones first with scancel."
+    echo "Two copies would write to the same files. Wait until they finish, or cancel them with scancel <job id>."
     exit 1
 fi
 if [ -z "${PARTITION:-}" ]; then
@@ -22,11 +23,6 @@ if [ -z "${PARTITION:-}" ]; then
     [ -n "$PARTITION" ] || { echo "No GPU partition found. Look at 'sinfo' and run: PARTITION=<name> bash slurm/run_everything.sh"; exit 1; }
 fi
 # longest time the partition allows; jobs requeue themselves when it runs out
-limit_of() {
-    local t; t="$(sinfo -h ${1:+-p "$1"} -o '%P %l' | awk -v p="$1" 'p != "" || $1 ~ /\*/ {print $2; exit}')"
-    case "$t" in infinite|n/a|"") t="2-00:00:00" ;; esac
-    echo "$t"
-}
 TIME="${TIME:-$(limit_of "$PARTITION")}"
 echo "GPU partition: $PARTITION, time per run: $TIME"
 # jobs whose requirement failed for good are removed instead of waiting forever

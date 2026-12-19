@@ -69,7 +69,7 @@ Manual downloads (the script prints what to do):
 
 ## Check before training
 
-CTU and MultiSolSegment have not been checked on the real files yet. The readers auto-detect COCO, VOC and YOLO annotations, but check each new source once:
+MultiSolSegment has not been checked on the real files yet. The readers auto-detect COCO, VOC and YOLO annotations, but check each new source once:
 
 ```bash
 python3 -m solar_data.inspect_data data/raw/zenodo_det
@@ -79,7 +79,7 @@ python3 -m solar_data.inspect_data data/raw/zenodo_det
    34 of its 35 test images also appear in train or val. The merge drops the copies and keeps each image in one split, so
    results are not comparable with papers that use the published split.
 2. **sUAS IR** (checked on the real files): class folders are numbered 1-8; `configs/thermal_taxonomy.yaml` maps them.
-3. **CTU**: RGB and thermal images are told apart by folder/file names, then by size. The log should say about 136 RGB / 74 thermal.
+3. **CTU**: RGB and thermal images are told apart by folder/file names, then by size. The log should say 53 RGB / 16 thermal (the images that have panel labels). Its label files contain repeated panels and lines with two panels joined; the reader repairs both. Frames of one video or flight stay in one split.
 4. **MultiSolSegment**: the channel order of the 4-channel masks is set in `configs/el_seg_classes.yaml` (dark, busbar, crack, non-cell, from the DuraMAT page). Confirm it on a few samples.
 
 ## What the merge does

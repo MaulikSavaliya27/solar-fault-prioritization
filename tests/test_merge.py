@@ -1,6 +1,7 @@
 import csv
 import sys
 
+import pytest
 import yaml
 from PIL import Image
 
@@ -42,3 +43,26 @@ def test_numbered_suas_classes(tmp_path, monkeypatch):
     got = {r["orig_label"]: r["label"] for r in csv.DictReader(open(tmp_path / "m/index.csv"))}
     assert got == {"1": "single_cell_hotspot", "2": "multi_cell_hotspot", "3": "substring_bypass_diode", "4": "module_offline",
                    "5": "multi_substring", "6": "substring_bypass_diode", "7": "module_offline", "8": "normal"}
+
+
+def test_ctu_layout(tmp_path):
+    base = tmp_path / "raw/ctu/set"
+    quad = "0 0.1 0.1 0.3 0.1 0.3 0.3 0.1 0.3"
+    other = "0 0.6 0.6 0.8 0.6 0.8 0.8 0.6 0.8"
+    for part, names in {"RGB/yolo/modules": ["frame1", "C_frame2", "photo"], "THERMO/yolo/termo": ["DJI_20220610101051_0047_T"]}.items():
+        for n in names:
+            noise(base / part / "images_all" / f"{n}.jpg")
+            lab = base / part / "annotations_yolo" / f"{n}.txt"
+            lab.parent.mkdir(parents=True, exist_ok=True)
+            lab.write_text(f"{quad}\n{quad}\n{quad} {other}\n{other} 0\n")  # repeated, joined, and a stray class
+        (base / part / "dataset.yaml").write_text("names:\n  0: module\n")
+    noise(base / "RGB/yolo/modules/images_all/unlabelled.jpg")
+    items = {i.image.stem: i for i in merge_detection.load_source("ctu", tmp_path)}
+    assert len(items) == 4 and all(len(i.boxes) == 2 for i in items.values())
+    assert items["frame1"].group == items["C_frame2"].group != items["photo"].group
+    assert [n for n, i in items.items() if merge_detection.looks_thermal(i.image.relative_to(tmp_path))
+            and "THERMO" in str(i.image)] == ["DJI_20220610101051_0047_T"]
+    for f in base.rglob("*.txt"):
+        f.unlink()
+    with pytest.raises(SystemExit, match="no labels"):  # never continue without a dataset that is there
+        merge_detection.load_source("ctu", tmp_path)

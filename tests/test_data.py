@@ -173,3 +173,20 @@ def test_pratt_zip_added_by_hand(tmp_path, monkeypatch):
         z.writestr("BenchmarkELimages-main/dataset_20221008/el_images_train/a.png", b"x")
     download.get_pratt(tmp_path)
     assert next((tmp_path / "raw/pratt").rglob("dataset_20221008")).is_dir()
+
+
+def test_certificates_are_always_checked(tmp_path, monkeypatch):
+    import requests
+    from solar_data import common
+    assert common.ca_bundle("https://zenodo.org/x") is True
+    bundle = Path(common.ca_bundle("https://imr.ciirc.cvut.cz/x")).read_bytes()
+    assert bundle.startswith(Path(requests.certs.where()).read_bytes()) and b"GEANT TLS RSA 1 (valid" in bundle
+    calls = []
+
+    def bad(*a, **k):
+        calls.append(k["verify"])
+        raise requests.exceptions.SSLError("CERTIFICATE_VERIFY_FAILED")
+    monkeypatch.setattr(requests, "get", bad)
+    with pytest.raises(requests.exceptions.SSLError):
+        common.download("https://zenodo.org/x", tmp_path / "x")
+    assert calls == [True]  # no pointless waiting, and no second try without the check

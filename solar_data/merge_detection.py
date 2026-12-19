@@ -49,6 +49,9 @@ SPLIT_WORDS = {"train": "train", "training": "train", "trainval": "train", "val"
 # Sources whose YOLO labels ship without class names (Zenodo 16420123 annotates only PV panels)
 CLASS_NAMES = {"zenodo_det": {"0": "panel"}}
 
+# Frames of one video or flight show the same panels: they share a group, so they never end up in two splits
+SCENES = {"ctu": re.compile(r"(?:C_)?(DJI_\d{8}|frame|img)(?=[_\d])")}
+
 
 @dataclass
 class Item:
@@ -153,7 +156,18 @@ def find_yolo_label(img: Path) -> Path | None:
             for rep in ("labels", "label", "annotations"):
                 q = Path(*parts[:i], rep, *parts[i + 1:]).with_suffix(".txt")
                 cands.append(q)
+        elif parts[i].lower() == "images_all":  # CTU
+            cands.append(Path(*parts[:i], "annotations_yolo", *parts[i + 1:]).with_suffix(".txt"))
     return next((c for c in cands if c.exists()), None)
+
+
+def yolo_objects(line: str) -> list[list[str]]:
+    """A line is a class and 4 numbers (box) or a class and x y pairs (polygon), so it has an odd number of values.
+    CTU has lines where two panels of 4 corners (9 values each) were joined: those are separated again."""
+    v = line.split()
+    if len(v) % 2:
+        return [v] if len(v) >= 5 else []
+    return [v[i:i + 9] for i in range(0, len(v) - 8, 9)]
 
 
 def read_yolo(folder: Path) -> list[Item]:
@@ -166,10 +180,7 @@ def read_yolo(folder: Path) -> list[Item]:
         with Image.open(p) as im:
             W, H = im.size
         boxes = []
-        for line in lab.read_text().splitlines():
-            v = line.split()
-            if len(v) < 5:
-                continue
+        for v in (o for line in lab.read_text().splitlines() for o in yolo_objects(line)):
             c, nums = int(float(v[0])), [float(t) for t in v[1:]]
             if len(nums) == 4:  # cx cy w h
                 cx, cy, w, h = nums
@@ -178,7 +189,7 @@ def read_yolo(folder: Path) -> list[Item]:
                 xs, ys = nums[0::2], nums[1::2]
                 x1, y1, x2, y2 = min(xs), min(ys), max(xs), max(ys)
             boxes.append((names.get(c, str(c)), x1 * W, y1 * H, x2 * W, y2 * H))
-        items.append(Item(p, boxes, split_from_path(p)))
+        items.append(Item(p, list(dict.fromkeys(boxes)), split_from_path(p)))  # CTU repeats many labels
     if items and not names:
         print(f"  [warn] {folder}: YOLO labels but no class-name file; classes kept as numbers")
     return items
@@ -198,7 +209,7 @@ def read_any(folder: Path) -> list[Item]:
 # --------------------------------------------------------------------------- modality split for CTU
 def looks_thermal(p: Path) -> bool:
     words = [w.lower() for w in re.split(r"[\\/_\-. ]", str(p))]
-    if any(w in ("thermal", "ir", "tir", "infrared", "lwir") for w in words):
+    if any(w in ("thermal", "thermo", "ir", "tir", "infrared", "lwir") for w in words):
         return True
     if any(w in ("rgb", "visual", "vis", "visible", "color") for w in words):
         return False
@@ -307,12 +318,15 @@ def load_source(key: str, root: Path, group_by: str = "image") -> list[Item]:
         print(f"  [warn] {raw} missing, skipping {key}")
         return []
     items = read_any(raw)
+    if not items and list_images(raw):
+        raise SystemExit(f"{key}: there are images in {raw} but no labels were found for them")
     for it in items:
         it.boxes = [(CLASS_NAMES.get(key, {}).get(b[0], b[0]), *b[1:]) for b in it.boxes]
         rel = it.image.relative_to(raw)
         # PVIS-10K: one folder per station -> split by station (no station in two splits)
         g = rel.parts[0] if (group_by == "top_folder" and len(rel.parts) > 1) else it.image.stem
-        it.group = f"{key}:{g}"
+        scene = SCENES[key].match(it.image.stem) if key in SCENES else None
+        it.group = f"{key}:{scene[1] if scene else g}"
     return items
 
 
@@ -337,7 +351,7 @@ def main() -> None:
         ctu_th = [it for it in ctu if looks_thermal(it.image)]
         ctu_rgb = [it for it in ctu if not looks_thermal(it.image)]
         if ctu:
-            print(f"  ctu split by modality: {len(ctu_rgb)} RGB, {len(ctu_th)} thermal (check these counts: 136 / 74 expected)")
+            print(f"  ctu split by modality: {len(ctu_rgb)} RGB, {len(ctu_th)} thermal (53 / 16 expected)")
         if "det_rgb" in sets:
             sets["det_rgb"] += load_source("pvis10k", args.root, group_by="top_folder") + ctu_rgb
         if "det_thermal" in sets:

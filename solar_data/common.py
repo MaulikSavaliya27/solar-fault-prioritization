@@ -25,6 +25,23 @@ IMG_EXT = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff"}
 
 
 # --------------------------------------------------------------------------- download
+def ca_bundle(url: str):
+    """Value for requests' `verify`. Certificates are always checked. For a server that does not send its complete
+    chain, the missing certificate is in certs/<host>.pem and is added to the normal trusted ones."""
+    import tempfile
+    from urllib.parse import urlparse
+
+    import requests
+
+    extra = Path(__file__).parent / "certs" / f"{urlparse(url).hostname}.pem"
+    if not extra.exists():
+        return True
+    trusted = Path(os.environ.get("REQUESTS_CA_BUNDLE") or requests.certs.where())
+    bundle = Path(tempfile.mkdtemp(prefix="ca_")) / "bundle.pem"
+    bundle.write_bytes(trusted.read_bytes() + b"\n" + extra.read_bytes())
+    return str(bundle)
+
+
 def download(url: str, dest: Path, md5: str | None = None, chunk: int = 1 << 20, retries: int = 8) -> Path:
     """Download url to dest. Resumes after dropped connections (HTTP Range), retries
     with back-off, checks the byte count, and verifies md5 when given."""
@@ -37,11 +54,12 @@ def download(url: str, dest: Path, md5: str | None = None, chunk: int = 1 << 20,
         print(f"  [skip] {dest.name} already downloaded")
         return dest
     part = dest.with_suffix(dest.suffix + ".part")
+    verify = ca_bundle(url)
     for attempt in range(1, retries + 1):
         try:
             have = part.stat().st_size if part.exists() else 0
             headers = {"Range": f"bytes={have}-"} if have else {}
-            with requests.get(url, stream=True, headers=headers, timeout=(30, 120)) as r:
+            with requests.get(url, stream=True, headers=headers, timeout=(30, 120), verify=verify) as r:
                 if r.status_code != 416:  # 416 = nothing left to fetch
                     r.raise_for_status()
                     mode = "ab" if (have and r.status_code == 206) else "wb"
@@ -64,7 +82,7 @@ def download(url: str, dest: Path, md5: str | None = None, chunk: int = 1 << 20,
             part.replace(dest)
             return dest
         except (requests.RequestException, IOError) as e:
-            if attempt == retries:
+            if attempt == retries or "CERTIFICATE_VERIFY_FAILED" in str(e):  # waiting does not repair a certificate
                 raise
             wait = min(300, 10 * 2 ** (attempt - 1))
             print(f"  download problem ({e}); retry {attempt}/{retries - 1} in {wait}s", flush=True)

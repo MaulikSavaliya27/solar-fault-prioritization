@@ -39,7 +39,6 @@ else
 fi
 
 echo; echo "== manual search and advice"
-export HF_HUB_OFFLINE=1
 if once manuals.index try_step manuals.index python -m solar_fault.manuals index \
     && once manuals.eval try_step manuals.eval python -m solar_fault.manuals eval \
     && once manuals.advise try_step manuals.advise python -m solar_fault.manuals advise; then echo "FINISHED manuals at $(date)"

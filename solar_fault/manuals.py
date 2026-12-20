@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
 import re
 import sys
 from collections import Counter
@@ -21,6 +22,11 @@ import numpy as np
 import yaml
 
 from .score import CONFIGS
+
+# The language models are local folders. Without these, transformers also looks online for optional compiled speed-ups
+# ("hub kernels") and stops when it cannot get them. They must be set before transformers is imported.
+os.environ["HF_HUB_OFFLINE"] = "1"
+os.environ["USE_HUB_KERNELS"] = "NO"
 
 OUT = Path("runs/manuals")
 TASK = "Given a question about solar panel maintenance, retrieve passages that answer it"

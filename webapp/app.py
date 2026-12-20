@@ -12,7 +12,7 @@ import os
 from pathlib import Path
 
 from fastapi import Body, FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps
 
@@ -82,6 +82,14 @@ def analyze(file: UploadFile = File(...), mode: str = Form(...), previous: Uploa
         if old is not None:
             raise HTTPException(400, f"The earlier report could not be used: {e}")
         raise
+
+
+@app.post("/api/preview")
+def preview(file: UploadFile = File(...)):
+    """The photo as a JPEG, for file types that browsers cannot show."""
+    buf = io.BytesIO()
+    read_image(file).convert("RGB").save(buf, "JPEG", quality=90)
+    return Response(buf.getvalue(), media_type="image/jpeg")
 
 
 @app.post("/api/guess")

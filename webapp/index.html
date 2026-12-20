@@ -10,7 +10,7 @@
 <body>
 <header>
   <a class="name" href="#inspect">Solar fault prioritization</a>
-  <nav aria-label="Sections"><a href="#inspect">Full inspection</a><a href="#panels">Find panels</a><a href="#faults">Name the fault</a><a href="#cracks">Scan for cracks</a><a href="#plan">Plan the repair</a><a href="#about">How it works</a></nav>
+  <nav aria-label="Sections"><a href="#inspect">Full inspection</a><a href="#panels">Find panels</a><a href="#faults">Name the fault</a><a href="#cracks">Scan for cracks</a><a href="#plan">Plan the repair</a><a href="#guide">Fault guide</a><a href="#photos">All photos</a><a href="#about">The project</a></nav>
 </header>
 <main>
 <section id="inspect">
@@ -44,6 +44,7 @@
       <div class="band"><h3>How the AI got here</h3><div class="flow" id="flow"></div><p class="note" id="notes" style="margin-top:16px"></p></div>
     </div>
   </div>
+<div class="in" id="inspect-how"><div class="how"><h2>From one photo to a repair list</h2><ol class="flow"><li><h3>Find panels</h3><p>A model draws a box around every panel in the photo.</p></li><li><h3>Name the fault</h3><p>Each panel is compared with the others. If one looks different, a second model names its fault.</p></li><li><h3>Scan for cracks</h3><p>For a close-up EL photo of one cell, another model colours every damaged spot.</p></li><li><h3>Plan the repair</h3><p>Fixed rules give each fault a score from 0 to 100. The repair steps come from real manuals.</p></li></ol></div><div class="how"><h2>Three kinds of photo</h2><div class="kinds"><figure><img data-ex="rgb:4" alt="Normal photo"><figcaption><h3>Normal photo</h3><p>An ordinary camera. It shows where the panels are, but most faults cannot be seen in it.</p></figcaption></figure><figure><img data-ex="thermal_field:10" alt="Thermal photo"><figcaption><h3>Thermal photo</h3><p>Shows heat. In our photos bright means warm. A faulty cell stops making power and heats up, so it shines.</p></figcaption></figure><figure><img data-ex="el_cell:17" alt="EL photo"><figcaption><h3>EL photo</h3><p>Current is sent into one cell and it glows. Cracks and dead areas stay dark. EL means electroluminescence.</p></figcaption></figure></div></div></div>
 </section>
 
 <section id="panels" hidden><div class="in">
@@ -57,6 +58,7 @@
       <p class="note">Move it right: fewer wrong boxes, but more missed panels.</p></div>
   </div>
   <p class="band" id="panels-score" hidden></p>
+  <div class="how"><h2>How it finds a panel</h2><ol class="flow"><li><h3>Look once</h3><p>The model looks at the whole photo in one go and suggests boxes where a panel could be.</p></li><li><h3>Say how sure</h3><p>Each box gets a percentage. Boxes under 25% are thrown away.</p></li><li><h3>Keep the best</h3><p>If two boxes lie on the same panel, only the surer one stays.</p></li></ol><dl class="facts"><div><dt>Model</dt><dd>YOLO11m</dd></div><div><dt>Learned from</dt><dd>4,669 normal and 141 thermal photos</dd></div><div><dt>Training time</dt><dd>About 2 hours, then 8 minutes</dd></div><div><dt>Tested on</dt><dd>4,813 normal and 45 thermal photos</dd></div></dl><div class="say"><div><h3>Why train it twice?</h3><p>A thermal photo looks nothing like a normal one, and we had only 141 to learn from. So the thermal model started with everything the normal one already knew.</p></div><div><h3>Does it work in new places?</h3><p>Yes. On cities it never saw in training it scores 0.85, and on cities it knows 0.86. That is almost the same.</p></div></div></div>
 </div></section>
 
 <section id="faults" hidden><div class="in">
@@ -68,6 +70,7 @@
     <div><div id="quiz"><h3>What do you think is wrong?</h3><div class="options" id="options"></div><button type="button" id="reveal">Just show me the answer</button></div><div id="answer" hidden></div></div>
   </div>
   <p class="band" id="faults-score" hidden></p>
+  <div class="how"><h2>How it names a fault</h2><ol class="flow"><li><h3>Enlarge the photo</h3><p>The originals are tiny, often only 24 by 40 pixels. They are made about four times larger.</p></li><li><h3>Look for patterns</h3><p>One bright spot, a long warm strip or a fully warm panel each point to a different fault.</p></li><li><h3>Give nine percentages</h3><p>One for each of the eight faults and one for “no fault”. The highest wins.</p></li></ol><dl class="facts"><div><dt>Model</dt><dd>ConvNeXt-Tiny</dd></div><div><dt>Learned from</dt><dd>18,943 thermal photos</dd></div><div><dt>Training time</dt><dd>About 7 minutes</dd></div><div><dt>Tested on</dt><dd>2,367 thermal photos</dd></div></dl><div class="say"><div><h3>Why is it weak at dirt?</h3><p>It saw only 164 photos of dirt, but 10,267 without any fault. Rare faults count more during training, but that cannot replace real examples.</p></div><div><h3>Is the biggest model the best?</h3><p>Not by much. A smaller model, ResNet-18, did about as well in the test: 0.76 against 0.75. We chose ConvNeXt on separate validation photos, where it was better.</p></div></div></div>
 </div></section>
 
 <section id="cracks" hidden><div class="in">
@@ -83,6 +86,7 @@
         <label class="check" id="truth-row"><input type="checkbox" id="show-truth"><span>Show the correct answer, marked by people</span></label></div></div>
   </div>
   <p class="band" id="cracks-score" hidden></p>
+  <div class="how"><h2>How it finds a crack</h2><ol class="flow"><li><h3>Shrink to understand</h3><p>The model makes the photo smaller step by step, to see what the whole cell looks like.</p></li><li><h3>Grow back to see detail</h3><p>Then it goes back to full size and decides for every single pixel.</p></li><li><h3>Sort every pixel</h3><p>Crack, dark area, wire or outside the cell. Knowing the wires stops it from calling them cracks.</p></li></ol><dl class="facts"><div><dt>Model</dt><dd>U-Net with ResNet-34</dd></div><div><dt>Learned from</dt><dd>454 EL photos</dd></div><div><dt>Training time</dt><dd>About 8 minutes</dd></div><div><dt>Tested on</dt><dd>169 EL photos</dd></div></dl><div class="say"><div><h3>It first found no cracks at all</h3><p>Only about 1 pixel in 400 is a crack, so a model that never says “crack” is almost always right. We changed the training so that cracks count more, and the score rose from 0.00 to 0.36.</p></div><div><h3>Why does a crack matter?</h3><p>It can cut off part of a cell. That part gives no power any more, and the rest can get too hot.</p></div></div></div>
 </div></section>
 
 <section id="plan" hidden><div class="in">
@@ -105,18 +109,43 @@
   <div class="ruled"><h3>How these rules rank every fault</h3><div class="ranks" id="p-all"></div></div>
   <div class="ruled" id="p-list" hidden><h3>Your last inspection with these rules</h3><div class="scroll"><table><thead><tr><th>Rank now</th><th>Before</th><th>Fault</th><th>Priority</th><th class="num">Score</th></tr></thead><tbody id="p-rows"></tbody></table></div></div>
   <p class="band">The rules are our own judgement. No dataset says which repair is most urgent, so an expert still has to check them.</p>
+  <div class="how"><h2>How the score is made</h2><ol class="flow"><li><h3>How serious</h3><p>Every fault has a fixed value. A panel without power is 0.85, dirt is 0.25.</p></li><li><h3>How much is damaged</h3><p>One hot cell is 1 of 60 cells, so 1.7% of the panel.</p></li><li><h3>How fast it gets worse</h3><p>Only counts when there is an earlier inspection to compare with.</p></li><li><h3>Safety comes first</h3><p>A fault that can burn or shock never falls below a fixed score.</p></li></ol><p class="sum"><b>Example, one hot cell:</b> 62.5% × 0.60 for how serious it is, plus 37.5% × 0.017 for the damaged part, gives 38 points. It can burn the panel, so the safety rule lifts it to 45.</p><dl class="facts"><div><dt>Urgent</dt><dd>70 to 100</dd></div><div><dt>High</dt><dd>50 to 69</dd></div><div><dt>Medium</dt><dd>30 to 49</dd></div><div><dt>Low</dt><dd>0 to 29</dd></div></dl><div class="say"><div><h3>Where do the repair steps come from?</h3><p>From four public manuals, cut into 615 short passages. A search model finds the right passages, a language model (Qwen3-14B) wrote the steps from them, and every step was then corrected against the page it names.</p></div><div><h3>Why not let the AI decide the order?</h3><p>Nobody has data that says which repair was really the most urgent, so an AI could not learn it. Fixed rules can be read, questioned and changed by an expert.</p></div></div></div>
+</div></section>
+
+<section id="guide" hidden><div class="in">
+  <div><h2>Know the faults</h2><p class="sub">Eight faults seen in thermal photos, the most urgent first, then two seen in EL photos. Each has a real photo, a drawing of what is affected, and the first thing to do.</p></div>
+  <div id="guide-rows" class="guide"></div>
+  <p class="band">Cracks, dirt, shade and hot cells can look almost the same in a thermal photo. The AI mixes these up most often, so a person has to check on site.</p>
+</div></section>
+
+<section id="photos" hidden><div class="in">
+  <div><h2>All photos</h2><p class="sub">The example photos on this website. None of them was used for training. Click one to test it.</p></div>
+  <div class="line" id="photo-filter" role="group" aria-label="Show"></div>
+  <div class="library" id="library"></div>
+  <div class="band"><h3>Where are these files?</h3><p>On this computer, in the project folder under <b>runs/examples</b>, with one folder per kind of photo. The name under each photo is its file name.</p>
+    <h3 style="margin-top:22px">Where do they come from?</h3><div class="scroll"><table><thead><tr><th>Collection</th><th>Shows</th><th>Used to train</th></tr></thead><tbody>
+    <tr><td>PVIS-10K</td><td>10,065 drone photos of solar roofs and parks</td><td>Find panels, normal photos</td></tr>
+    <tr><td>CTU Prague</td><td>Normal and thermal photos of solar parks</td><td>Find panels, both kinds</td></tr>
+    <tr><td><a href="https://zenodo.org/records/16420123">Zenodo 16420123</a></td><td>Thermal photos with many panels</td><td>Find panels, thermal photos</td></tr>
+    <tr><td><a href="https://github.com/RaptorMaps/InfraredSolarModules">InfraredSolarModules</a></td><td>20,000 thermal photos of one panel each</td><td>Name the fault</td></tr>
+    <tr><td>sUAS IR</td><td>3,675 thermal photos of one panel each</td><td>Name the fault</td></tr>
+    <tr><td><a href="https://github.com/TheMakiran/BenchmarkELimages">EL benchmark (Pratt)</a></td><td>695 EL photos with cracks marked by people</td><td>Scan for cracks</td></tr></tbody></table></div></div>
 </div></section>
 
 <section id="about" hidden><div class="in">
-  <div><h2>How good is it?</h2><p class="sub">Four trained models, measured on test photos that were kept out of the training. 1.00 is perfect.</p></div>
-  <div class="figures" id="scores"></div>
-  <div class="ruled"><h3>Which photo can show what?</h3><div class="scroll"><table><thead><tr><th>Photo</th><th>Panels</th><th>Faults</th><th>Damage picture</th><th>Repair list</th></tr></thead><tbody>
+  <div><h2>The project</h2><p class="sub">A solar farm has thousands of panels. A drone can photograph them in one flight, but someone still has to look at every photo and decide what to repair first. This project does that first look.</p></div>
+  <div class="how"><h2>Three kinds of photo, three kinds of answer</h2><div class="kinds"><figure><img data-ex="rgb:4" alt="Normal photo"><figcaption><h3>Normal photo</h3><p>An ordinary camera. It shows where the panels are, but most faults cannot be seen in it.</p></figcaption></figure><figure><img data-ex="thermal_field:10" alt="Thermal photo"><figcaption><h3>Thermal photo</h3><p>Shows heat. In our photos bright means warm. A faulty cell stops making power and heats up, so it shines.</p></figcaption></figure><figure><img data-ex="el_cell:17" alt="EL photo"><figcaption><h3>EL photo</h3><p>Current is sent into one cell and it glows. Cracks and dead areas stay dark. EL means electroluminescence.</p></figcaption></figure></div>
+    <div class="scroll"><table><thead><tr><th>Photo</th><th>Panels</th><th>Faults</th><th>Damage picture</th><th>Repair list</th></tr></thead><tbody>
     <tr><td>Thermal, many panels</td><td>Yes</td><td>Yes</td><td>No</td><td>Yes</td></tr><tr><td>Thermal, one panel</td><td>No</td><td>Yes</td><td>No</td><td>Yes</td></tr>
     <tr><td>EL photo of a cell</td><td>No</td><td>Yes</td><td>Yes</td><td>Yes</td></tr><tr><td>Normal photo</td><td>Yes</td><td>No</td><td>No</td><td>No</td></tr></tbody></table></div></div>
+  <div class="how"><h2>How good is it?</h2><p class="sub">Four trained models, measured on test photos that were kept out of the training. 1.00 is perfect.</p><div class="figures" id="scores"></div>
+    <div class="say"><div><h3>mAP50</h3><p>For finding things: are the panels found, and are the boxes in the right place?</p></div><div><h3>F1</h3><p>For naming things: low if a fault is missed or gets the wrong name. Rare faults count as much as common ones.</p></div><div><h3>IoU</h3><p>For colouring: how much of the coloured area overlaps with the area people marked.</p></div></div></div>
+  <div class="how"><h2>What went wrong, and what we did</h2><div class="say"><div><h3>Every panel looked faulty</h3><p>In photos with many panels, tilted boxes also held the neighbours, and warm junction boxes looked like hot spots. Now each panel is turned upright and compared with the others in the same photo.</p></div><div><h3>No crack was found</h3><p>Cracks are so thin that the first model ignored them and still looked good on paper. We made cracks count more in the training.</p></div><div><h3>The AI wrote a wrong repair step</h3><p>The first language model turned a diode test the wrong way round. A larger one checked the steps, and then each one was corrected against its manual page.</p></div></div></div>
+  <div class="how"><h2>Questions people ask</h2><div class="asks"><details><summary>Does it work on photos it has never seen?</summary><p>Yes, that is what the test scores show: every test photo was kept out of the training. But those photos come from the same collections. Photos from another camera can give worse results, and we have not measured that yet.</p></details><details><summary>Why can it not find faults in a normal photo?</summary><p>The fault model learned only from thermal photos. Finding dirt or broken glass in normal photos needs another set of training photos and another model.</p></details><details><summary>What if the AI is wrong?</summary><p>It shows how sure it is and marks unsure results with “check by eye”. A technician must confirm every fault before any repair.</p></details><details><summary>Is this ChatGPT?</summary><p>No. The website runs four models that we trained on solar photos. They started from free, general image models, which is the usual way. A language model was used once, on the cluster, to draft the repair steps. It does not run when you use the website.</p></details><details><summary>Are uploaded photos stored?</summary><p>No. They are looked at in memory and then forgotten.</p></details><details><summary>What is the website made of?</summary><p>Python with PyTorch and FastAPI behind it, and plain HTML, CSS and JavaScript in front.</p></details><details><summary>What would come next?</summary><p>A fault model for normal photos, tests with other cameras, and a technician who checks the repair steps and the priority rules.</p></details></div></div>
   <div class="band"><h3>Limits you should know</h3><ul style="margin:0;padding-left:20px;max-width:80ch">
     <li>Normal photos: the website finds the panels, but not their faults. No model was trained for that yet.</li>
     <li>In a photo with many panels, each one is compared with the others. A problem that all panels share is not found, and faint hot spots can be missed.</li>
-    <li>The models were tested on photos from the same collections they learned from. Other cameras can give worse results.</li>
+    <li>The limits for that comparison were chosen on only 12 photos.</li>
     <li>The repair steps were written with AI from the manuals and corrected against them. No technician has checked them yet.</li></ul></div>
 </div></section>
 </main>

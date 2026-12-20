@@ -8,6 +8,6 @@ single_cell_hotspot: {action: Inspect the hot cell on site., check: Look for dir
 multi_cell_hotspot: {action: Inspect soon and consider isolating the module., check: Look for burns on the backsheet and junction box; measure the I-V curve.}
 substring_bypass_diode: {action: Test the bypass diodes and the junction box., check: Measure module voltage; a loss of about one third points to one substring.}
 multi_substring: {action: Test the bypass diodes and the junction box; a replacement is likely., check: Measure module voltage and the I-V curve.}
-module_offline: {action: Check connectors, cables and fuses for this module and its string., check: Confirm whether the module or the whole string has no current.}
+module_offline: {action: "Check connectors, cables and fuses for this module and its string.", check: Confirm whether the module or the whole string has no current.}
 crack: {action: Record the crack and compare it at the next inspection., check: Repeat the EL image; replace the module if dark areas grow around the crack.}
 dark_inactive: {action: Measure the module output and plan a replacement if the loss is confirmed., check: Repeat the EL image at the same current to rule out a contact problem.}

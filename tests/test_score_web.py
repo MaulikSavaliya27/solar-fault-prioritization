@@ -4,6 +4,7 @@ import json
 import numpy as np
 import pytest
 import torch
+import yaml
 from fastapi.testclient import TestClient
 from PIL import Image
 
@@ -145,3 +146,20 @@ def test_photo_type_guess(client):
     Image.fromarray(np.dstack([np.full((300, 400), v, np.uint8) for v in (40, 90, 160)])).save(colour, "PNG")
     ask = lambda content: client.post("/api/guess", files={"file": ("a.png", content)}).json()["mode"]
     assert (ask(colour.getvalue()), ask(png(24, 40)), ask(png(300, 300))) == ("rgb", "thermal_module", "el_cell")
+
+
+def test_every_fault_has_complete_advice():
+    advice = yaml.safe_load((score.CONFIGS / "advice.yaml").read_text(encoding="utf-8"))
+    assert set(advice) == set(RULES["faults"])
+    for fault, r in RULES["faults"].items():
+        assert set(r) == {"severity", "area", "floor", "why"}, fault
+    for fault, a in advice.items():  # an unquoted comma in the file cuts a sentence off
+        assert set(a) == {"action", "check"} and all(v.endswith(".") for v in a.values()), fault
+
+
+def test_preview_shows_files_the_browser_cannot(client):
+    buf = io.BytesIO()
+    Image.new("L", (40, 30), 90).save(buf, "TIFF")
+    r = client.post("/api/preview", files={"file": ("a.tif", buf.getvalue())})
+    assert r.status_code == 200 and Image.open(io.BytesIO(r.content)).format == "JPEG"
+    assert client.post("/api/preview", files={"file": ("a.tif", b"no photo")}).status_code == 400

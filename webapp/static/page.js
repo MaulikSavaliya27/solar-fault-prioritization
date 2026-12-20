@@ -64,6 +64,11 @@ const guess = async (file, ex) => ex ? ex.mode : (await api('guess', form({file}
 
 // ---------------------------------------------------------------- photo picker: upload or example
 let EX = [], PLAN = null, RES = {};
+const RUN = {};  // section -> function that opens one of our photos there
+// Show the photo as large as the window allows, but never taller, so that nobody has to scroll to see all of it.
+const fit = (node, w, h, more = 0) => { node.style.maxWidth = `max(280px, calc((100svh - 200px) * ${(w / h).toFixed(3)} + ${more}px))`; };
+const toView = id => { if ($(id).getBoundingClientRect().height) $(id).scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'}); };
+const preview = async f => URL.createObjectURL(await (await fetch('api/preview', form({file: f}))).blob());  // for TIFF files, which browsers cannot show
 function picker(id, modes, label, use) {
   const input = el('input', {type: 'file', accept: '.jpg,.jpeg,.png,.bmp,.tif,.tiff'});
   const drop = el('label', {className: 'drop'}, el('span', {className: 'plate'}, el('b', {}, label), el('span', {}, 'or drop it here, up to 20 MB')), input);
@@ -75,10 +80,10 @@ function picker(id, modes, label, use) {
     say(id + '-status', 'Looking at the photo...');
     $(id).classList.add('busy');
     try {
-      const f = await get(), url = URL.createObjectURL(f), img = await picture(url).catch(() => null);
+      const f = await get(), url = URL.createObjectURL(f), img = await picture(url).catch(async () => picture(await preview(f))).catch(() => null);
       URL.revokeObjectURL(url);
       await use(f, img, ex, () => mine === turn);
-      if (mine === turn) say(id + '-status', '');
+      if (mine === turn) { say(id + '-status', ''); toView(id + '-result'); }
     } catch (e) {
       if (mine === turn) say(id + '-status', e.message, true);
     }
@@ -97,16 +102,19 @@ function picker(id, modes, label, use) {
     const f = e.dataTransfer.files[0];
     if (f) run(async () => f);
   };
+  const buttons = {};
+  const open = RUN[id] = x => run(async () => {
+    const r = await fetch(`api/examples/${x.id}/file`);
+    if (!r.ok) throw new Error('The example could not be loaded.');
+    return new File([await r.blob()], x.file.split('/').pop());
+  }, x, buttons[x.id]);
   for (const [mode, list, text] of modes) {
     const all = EX.filter(x => x.mode === mode);
     for (const x of list ? list.map(n => all[n - 1]).filter(Boolean) : all) {
       const b = el('button', {type: 'button', title: 'Use this example'},
         el('img', {src: `api/examples/${x.id}/file`, alt: text ? '' : 'Example photo', loading: 'lazy'}), text ? el('span', {}, text) : null);
-      b.onclick = () => run(async () => {
-        const r = await fetch(`api/examples/${x.id}/file`);
-        if (!r.ok) throw new Error('The example could not be loaded.');
-        return new File([await r.blob()], x.file.split('/').pop());
-      }, x, b);
+      b.onclick = () => open(x);
+      buttons[x.id] = b;
       row.append(b);
     }
   }
@@ -150,6 +158,7 @@ async function inspect(f, img, ex, current, sameMode) {
   if (!current()) return;
   [file, photo, rep, layers, live, chosen] = [f, img, r, ly, current, r.faults.length ? 1 : null];
   $('inspect').classList.add('seen');
+  fit($('view').parentNode, r.width, r.height, r.faults.length ? 74 : 0);
   show();
   planList();
 }
@@ -311,6 +320,7 @@ async function findPanels(f, img, ex, current) {
   const r = await analyse(f, await guess(f, ex) === 'rgb' ? 'rgb' : 'thermal_field');
   if (!current()) return;
   P = {r, img, ex};
+  fit($('panels-view'), r.width, r.height);
   $('panels-result').hidden = false;
   drawPanels();
 }
@@ -368,6 +378,7 @@ async function scan(f, img, ex, current) {
   }
   if (!current()) return;
   C = c;
+  fit($('cracks-view').parentNode, r.width, r.height);
   $('truth-row').hidden = !ex?.mask;
   $('show-truth').checked = false;
   $('cracks-head').textContent = r.faults.length ? 'Damage found' : 'No damage found';
@@ -469,6 +480,46 @@ for (const i of ['p-area', 'p-old', 'p-old-area', 'p-days', 'p-safety', 'w-sever
 $('p-fault').onchange = usualArea;
 $('w-reset').onclick = ourRules;
 
+// ---------------------------------------------------------------- fault guide and photo library
+// what it looks like, our photo of it (kind:number)
+const LOOKS = {module_offline: ['The whole panel is evenly warmer than its neighbours.', 'thermal_module:8'], multi_substring: ['Two or all three long strips of the panel are warmer.', 'thermal_module:14'],
+  multi_cell_hotspot: ['More than one bright spot.', 'thermal_module:10'], substring_bypass_diode: ['One long strip, a third of the panel, is warmer than the rest.', 'thermal_module:35'],
+  single_cell_hotspot: ['One small bright spot.', 'thermal_module:26'], cracking: ['Uneven bright patches where the panel is cracked.', 'thermal_module:1'],
+  shading_vegetation: ['Uneven patches, often from one edge, where a plant or shadow covers the cells.', 'thermal_module:23'], soiling: ['Uneven bright patches where dirt lies on the glass.', 'thermal_module:29'],
+  crack: ['Thin dark lines in the glowing cell (EL photo).', 'el_cell:12'], dark_inactive: ['Part of the cell does not glow (EL photo).', 'el_cell:17']};
+const pick = key => { const [mode, n] = key.split(':'); return EX.filter(x => x.mode === mode)[n - 1]; };
+const shot = (key, alt) => { const x = pick(key); return x ? el('img', {src: `api/examples/${x.id}/file`, alt, loading: 'lazy'}) : el('span'); };
+async function faultGuide() {
+  const all = Object.keys(PLAN.faults), s = await api('score', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({weights: PLAN.weights, safety: true, items: all.map(f => ({fault: f, area: PLAN.faults[f].area ?? .2}))})});
+  const rows = all.map((f, i) => ({f, ...s[i], el: f in COLOR})).sort((a, b) => a.el - b.el || b.score - a.score);
+  $('guide-rows').replaceChildren(...rows.map(r => {
+    const p = PLAN.faults[r.f], go = el('button', {type: 'button'}, 'See all repair steps');
+    go.onclick = () => { $('p-fault').value = r.f; usualArea(); location.hash = 'plan'; };
+    return el('div', {}, shot(LOOKS[r.f][1], `Photo of: ${small(r.f)}`), glyph(r.f, 74),
+      el('div', {}, el('h3', {}, words(r.f)), el('p', {}, LOOKS[r.f][0]), el('p', {className: 'note'}, `Why it matters: ${p.why}.`), el('p', {}, el('b', {}, 'Do first: '), p.advice.action)),
+      el('div', {}, el('div', {className: 'line'}, el('span', {className: 'big'}, r.score.toFixed(0)), tag(r.band)),
+        el('p', {className: 'note', style: 'margin:4px 0 10px'}, r.el ? 'Score when a fifth of the cell is damaged' : `Usual score, with ${pct(p.area)} of the panel affected`), go));
+  }));
+}
+const KIND = {thermal_field: ['Thermal, many panels', 'inspect'], thermal_module: ['Thermal, one panel', 'faults'], el_cell: ['EL photo of a cell', 'cracks'], rgb: ['Normal photo', 'panels']};
+function library(show) {
+  const button = (key, text, n) => {
+    const b = el('button', {type: 'button', 'aria-pressed': String(show === key)}, `${text} (${n})`);
+    b.onclick = () => library(key);
+    return b;
+  };
+  $('photo-filter').replaceChildren(button(undefined, 'All', EX.length), ...Object.keys(KIND).map(k => button(k, KIND[k][0], EX.filter(x => x.mode === k).length)));
+  $('library').replaceChildren(...EX.filter(x => !show || x.mode === show).map(x => {
+    const truth = x.true ? `Correct answer: ${small(x.true)}` : x.true_panels ? `People marked ${many(x.true_panels, 'panel')}` : 'Checked by people';
+    const b = el('button', {type: 'button', title: 'Test this photo'}, el('img', {src: `api/examples/${x.id}/file`, alt: '', loading: 'lazy'}),
+      el('span', {}, el('b', {}, KIND[x.mode][0]), el('br'), truth, el('span', {className: 'note'}, x.file.split('/').pop())));
+    b.onclick = () => { location.hash = KIND[x.mode][1]; RUN[KIND[x.mode][1]](x); };
+    return b;
+  }));
+  if (!EX.length) $('library').textContent = 'No example photos are installed.';
+}
+
 // ---------------------------------------------------------------- test results
 function scores() {
   const R = RES, rows = [], n = v => v.toLocaleString('en');
@@ -523,6 +574,9 @@ go();
     usualArea();
     drawPanels();
     scores();
+    library();
+    for (const i of document.querySelectorAll('img[data-ex]')) { const x = pick(i.dataset.ex); if (x) i.src = `api/examples/${x.id}/file`; else i.remove(); }
+    await faultGuide();
   } catch (e) {
     say('inspect-status', 'The server is not responding. Start it again and reload the page.', true);
   }

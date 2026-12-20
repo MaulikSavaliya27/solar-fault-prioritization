@@ -2,8 +2,13 @@
 
 Turns solar-panel images (thermal, EL, RGB) into a ranked maintenance list.
 
-**Status:** written: the data pipeline, all three models (panel detection, fault classification, damage segmentation), the priority
-score, the notebook and the web app. Still to come: manual search and advice written by a language model.
+**Status:** finished for a study project: data pipeline, four trained models, manual search with repair steps, priority score and an
+interactive website. Not done: faults in normal (RGB) photos, tests with other cameras, and a check by a technician.
+
+## Try the website
+
+On Windows, double-click `start_website.bat`; it opens http://127.0.0.1:7860. It needs the trained models in `models/` and shows example
+photos from `runs/examples/`. Neither is in this repository. Other systems and hosting: `docs/web_deployment.md`.
 
 | Part | Where |
 | --- | --- |

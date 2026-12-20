@@ -23,7 +23,8 @@ upload a photo      checks the file                 find panels, classify or seg
    ```
 3. **Put it online** with the `Dockerfile`, on any host that runs containers. Plan for at least 4 GB of memory. `models/` is not in Git,
    so upload it to the host separately. For Hugging Face Spaces, upload the two files in
-   `deploy/huggingface/` and the `models/` folder; the code is taken from GitHub.
+   `deploy/huggingface/` and the `models/` folder; the code is taken from GitHub. This needs their PRO plan (9 USD a month, checked December 2026):
+   free accounts cannot create Docker Spaces, only up to 2 Gradio Spaces on ZeroGPU, once the account is 30 days old.
 4. **Check** `/api/health` on the live site: it lists which image types are ready.
 
 ## Decide before going public

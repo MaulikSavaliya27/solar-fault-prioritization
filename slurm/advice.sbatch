@@ -5,7 +5,7 @@
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
-#SBATCH --time=02:00:00
+#SBATCH --time=06:00:00
 #SBATCH --requeue
 #SBATCH --open-mode=append
 #SBATCH --signal=B:USR1@300
@@ -13,6 +13,7 @@
 set -uo pipefail
 cd "$SLURM_SUBMIT_DIR"; source slurm/env.sh; source slurm/lib.sh
 FAILED=()
+try_step packages python -m pip install -q --no-cache-dir -r requirements-train.txt || echo "could not update the packages, going on"
 if [ ! -f runs/manuals/metrics.json ]; then
     try_step manuals.index python -m solar_fault.manuals index && try_step manuals.eval python -m solar_fault.manuals eval \
         || FAILED+=("manual search")

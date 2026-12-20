@@ -4,6 +4,7 @@ torchvision
 ultralytics
 transformers
 accelerate
+bitsandbytes
 pypdf
 matplotlib
 nbformat

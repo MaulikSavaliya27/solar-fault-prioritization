@@ -3,7 +3,8 @@
 # optional: used when the download works, skipped otherwise.
 models:   # folders on the cluster; nothing is downloaded
   embedding: /home/shared/models/Qwen3-Embedding-0.6B
-  writer: /home/shared/models/Qwen3-8B
+  writer: /home/shared/models/Qwen3-14B     # writes the advice and then checks every step against its source
+  small_writer: /home/shared/models/Qwen3-8B   # used when the larger one does not fit on the GPU
 documents:
   iea_failures:
     title: "IEA PVPS T13-01:2014, Review of Failures of Photovoltaic Modules"
@@ -31,18 +32,42 @@ documents:
     url: https://www.nrel.gov/docs/fy16osti/65050.pdf
     optional: true
 
-# What to look up for each fault
+# What to look up for each fault; with several questions, the best pages of each are used
 queries:
   soiling: How to clean dirty solar modules safely, and what dust or bird droppings do to them
   shading_vegetation: Effect of shadows from trees or objects on a solar module and how to avoid them
-  cracking: Inspecting a module with broken glass or cracked cells and when to replace it
-  single_cell_hotspot: A single overheated cell or hot spot in a module, its causes and risks
-  multi_cell_hotspot: Several overheated cells, burn marks on the back sheet and fire risk
-  substring_bypass_diode: Defective bypass diode or inactive cell string, how to detect and test it
-  multi_substring: Two or more inactive cell strings, defective bypass diodes and interrupted interconnections in the junction box
-  module_offline: Module or string gives no power, checking connectors, cables, fuses and voltage
+  cracking:
+    - Inspecting a module with broken glass or cracked cells and when to replace it
+    - Safety and electric shock risk of modules with broken glass
+  single_cell_hotspot:
+    - "Infrared image pattern: one cell clearly warmer than the others, possible failure reason"
+    - What causes a hot spot in a crystalline silicon module and how to prevent it
+  multi_cell_hotspot:
+    - "Infrared image pattern: several single cells warmer, possible failure reason"
+    - Overheated cells, burn marks on the back sheet and fire risk
+  substring_bypass_diode:
+    - "Infrared image pattern: one row or sub-string warmer than the other rows"
+    - Defective bypass diode, how to detect and test it
+  multi_substring:
+    - "Infrared image pattern: whole module short circuited or wrong connection"
+    - Two or more inactive cell strings, defective bypass diodes and interrupted interconnections in the junction box
+  module_offline:
+    - "Infrared image pattern: one module warmer than others, module open circuited, check wiring"
+    - Regular inspection of cables, connectors and junction boxes
+    - Checking fuses, isolators and string voltage once a year
   crack: Cell cracks seen in electroluminescence images and the power loss they cause
   dark_inactive: Inactive cell parts that are dark in electroluminescence images and their effect on module power
+
+# Steps with a known verdict, to measure whether the checker can be trusted. The wrong ones were really written by Qwen3-8B.
+checker_tests:
+  - {doc: iea_failures, page: 57, right: false, step: "Shade one sub-module with a rubber sheet. If no signal current is detected on it, the bypass diode has failed."}
+  - {doc: iea_failures, page: 57, right: true, step: "Shade one sub-module with a rubber sheet. If the test signal is still detected on it, the bypass diode is open-circuited."}
+  - {doc: iea_failures, page: 96, right: false, step: "Verify that the module is not in short-circuit operation, which can make hot-spot heating worse."}
+  - {doc: suntech, page: 29, right: false, step: "Inspect the modules for cracks, as cracks spread with heat and wind load."}
+  - {doc: suntech, page: 29, right: true, step: "Clean in the early morning, late evening or on cloudy days with irradiance below 500 W/m2."}
+  - {doc: suntech, page: 29, right: true, step: "Do not clean modules with broken glass or exposed wires, because of the risk of electric shock."}
+  - {doc: sungrow, page: 32, right: false, step: "Remove objects from the module surface, because they cause cell cracks."}
+  - {doc: iea_failures, page: 71, right: true, step: "Treat an inactive cell area of more than 8% as not acceptable; it also brings a risk of hot spots."}
 
 # Test questions with the PDF pages that answer them, chosen by reading the pages. Only the four fixed documents are used.
 questions:

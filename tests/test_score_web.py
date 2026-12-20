@@ -89,3 +89,59 @@ def test_web_rejects_bad_input(client):
     assert post(png(), previous=("r.json", b"{broken")) == 400
     assert post(png(), previous=("r.json", b"[1]")) == 400
     assert post(png(), previous=("r.json", json.dumps({"mode": "thermal_module", "width": 1, "height": 1}))) == 400
+
+
+def test_web_page_files(client):
+    page = client.get("/").text
+    for f in ("static/style.css", "static/page.js"):
+        assert f in page and client.get("/" + f).status_code == 200
+    assert client.get("/static/../app.py").status_code == 404
+
+
+def test_web_gives_guesses_masks_and_steps(client):
+    r = client.post("/api/analyze", files={"file": ("a.png", png())}, data={"mode": "thermal_module"}).json()
+    assert r["guesses"][0]["fault"] == "module_offline" and r["panel_state"] == ["fault"] and r["steps"]
+    r = client.post("/api/analyze", files={"file": ("a.png", png())}, data={"mode": "el_cell"}).json()
+    raw = __import__("base64").b64decode(r["masks"]["dark_inactive"].split(",")[1])
+    assert Image.open(io.BytesIO(raw)).size == (64, 64)
+
+
+def test_web_reports_faults_that_are_gone(client):
+    now = client.post("/api/analyze", files={"file": ("a.png", png())}, data={"mode": "el_cell"}).json()
+    old = {**now, "faults": now["faults"] + [{**now["faults"][0], "fault": "crack"}]}
+    r = client.post("/api/analyze", files={"file": ("a.png", png()), "previous": ("r.json", json.dumps(old))}, data={"mode": "el_cell"}).json()
+    assert [f["fault"] for f in r["fixed"]] == ["crack"]
+
+
+def test_web_planner_scores(client):
+    ask = lambda **b: client.post("/api/score", json=b)
+    rules = client.get("/api/planner").json()
+    assert "crack" in rules["faults"] and "normal" not in rules["faults"]
+    for fault, r in rules["faults"].items():  # with our own weights the planner gives the normal score
+        area = .2 if r["area"] is None else r["area"]
+        assert ask(items=[{"fault": fault, "area": area}], weights=rules["weights"]).json()[0]["score"] == score.priority(fault, area, RULES)["score"]
+    one = [{"fault": "single_cell_hotspot", "area": .017}]
+    w = {"severity": 5, "area": 100, "worsening": 0}
+    assert ask(items=one, weights=w).json()[0]["score"] == 45 and ask(items=one, weights=w, safety=False).json()[0]["score"] < 10
+    r = ask(items=[{"fault": "soiling", "area": .5, "previous": {"fault": "normal", "area": 0}, "days": 90}]).json()[0]
+    assert sum(r["parts"].values()) == pytest.approx(r["score"], abs=.2) and r["parts"]["worsening"] > 0
+    for bad in ({"items": [{"fault": "x", "area": 1}]}, {"items": [{"fault": "soiling", "area": 5}]}, {"items": one, "weights": {"severity": -1, "area": 1, "worsening": 0}}, {}):
+        assert ask(**bad).status_code == 400
+
+
+def test_web_examples(client, tmp_path, monkeypatch):
+    from webapp import app as web
+    monkeypatch.setattr(web, "EXAMPLES", tmp_path)
+    assert client.get("/api/examples").json() == []
+    (tmp_path / "a.png").write_bytes(png())
+    (tmp_path / "examples.json").write_text(json.dumps([{"mode": "el_cell", "file": "a.png", "source": "s", "original": "secret name"}]))
+    assert client.get("/api/examples").json() == [{"id": 0, "mode": "el_cell", "file": "a.png", "source": "s", "true_panels": 0}]
+    assert client.get("/api/examples/0/file").content == png()
+    assert [client.get(f"/api/examples/{x}").status_code for x in ("0/mask", "1/file", "0/original")] == [404] * 3
+
+
+def test_photo_type_guess(client):
+    colour = io.BytesIO()
+    Image.fromarray(np.dstack([np.full((300, 400), v, np.uint8) for v in (40, 90, 160)])).save(colour, "PNG")
+    ask = lambda content: client.post("/api/guess", files={"file": ("a.png", content)}).json()["mode"]
+    assert (ask(colour.getvalue()), ask(png(24, 40)), ask(png(300, 300))) == ("rgb", "thermal_module", "el_cell")

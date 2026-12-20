@@ -12,5 +12,6 @@ COPY webapp webapp
 COPY models models
 USER app
 ENV YOLO_CONFIG_DIR=/tmp MODELS_DIR=models
+# example photos are not in the image: mount a folder with examples.json at /app/runs/examples to show them
 EXPOSE 7860
 CMD ["uvicorn", "webapp.app:app", "--host", "0.0.0.0", "--port", "7860"]

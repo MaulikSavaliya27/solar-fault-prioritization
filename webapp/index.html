@@ -3,140 +3,124 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%231b64be' d='M1 3h14v10H1z'/%3E%3Cpath stroke='%23fff' d='M1 8h14M6 3v10M10.500 3v10'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23c3cad3' d='M0 1h16v14H0z'/%3E%3Cpath fill='%231b43ad' d='M1 2h4v5H1zM6 2h4v5H6zM1 8h4v6H1zM6 8h4v6H6zM11 8h4v6h-4z'/%3E%3Cpath fill='%23d93410' d='M11 2h4v5h-4z'/%3E%3C/svg%3E">
 <title>Solar fault prioritization</title>
-<style>
-:root{color-scheme:light dark;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--line:#e0e0e0;--accent:#1b64be;--on-accent:#fff;--hover:#eef4fc}
-@media (prefers-color-scheme:dark){:root{--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#a5a5a5;--line:#383838;--accent:#84b9f3;--on-accent:#0b0b0b;--hover:#22303f}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:1160px;margin:0 auto;padding:32px 20px 64px}
-h1{font-size:26px;line-height:1.25;margin:0 0 4px}
-h2{font-size:18px;margin:0 0 12px}
-p{margin:0}
-.sub,.note{color:var(--ink2)}
-.sub{margin-bottom:24px}
-form,section{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:20px}
-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;align-items:end}
-label{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
-input,select,button{font:inherit;width:100%;min-height:44px;padding:8px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
-button{cursor:pointer;font-weight:600}
-button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
-button:disabled{opacity:.55;cursor:default}
-:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-details{grid-column:1/-1}
-summary{cursor:pointer;color:var(--accent)}
-.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:12px}
-#status{margin:16px 0;min-height:24px}
-#status.error{color:#b3261e;font-weight:600}
-@media (prefers-color-scheme:dark){#status.error{color:#ff9a92}}
-#result{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
-#result[hidden]{display:none}
-canvas{display:block;width:100%;height:auto;border-radius:4px}
-.scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;min-width:640px}
-th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:13px;color:var(--ink2);font-weight:600}
-td.num,th.num{text-align:right;padding-right:20px;font-variant-numeric:tabular-nums}
-tbody tr{cursor:pointer}
-tbody tr:hover,tbody tr.on{background:var(--hover)}
-.head{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
-.head h2{margin:0}.head button{width:auto}
-.foot{margin-top:24px;font-size:14px}
-a{color:var(--accent)}
-</style>
+<link rel="stylesheet" href="static/style.css">
 </head>
 <body>
+<header>
+  <a class="name" href="#inspect">Solar fault prioritization</a>
+  <nav aria-label="Sections"><a href="#inspect">Full inspection</a><a href="#panels">Find panels</a><a href="#faults">Name the fault</a><a href="#cracks">Scan for cracks</a><a href="#plan">Plan the repair</a><a href="#about">How it works</a></nav>
+</header>
 <main>
-<h1>Solar fault prioritization</h1>
-<p class="sub">Upload a solar panel image to get its faults, most important first.</p>
-<form id="form">
-  <div><label for="mode">Image type</label><select id="mode" name="mode">
-    <option value="thermal_field">Thermal photo of many panels</option>
-    <option value="thermal_module">Thermal image of one panel</option>
-    <option value="el_cell">EL image of one cell</option>
-    <option value="rgb">Normal colour photo (finds panels only)</option></select></div>
-  <div><label for="file">Image, up to 20 MB</label><input id="file" name="file" type="file" accept=".jpg,.jpeg,.png,.bmp,.tif,.tiff" required></div>
-  <div><button class="primary" id="go">Analyse image</button></div>
-  <details><summary>Compare with an earlier inspection</summary>
-    <div class="row">
-      <div><label for="previous">Earlier report (JSON)</label><input id="previous" name="previous" type="file" accept=".json"></div>
-      <div><label for="days">Days since then</label><input id="days" name="days" type="number" min="1" max="36499" value="365"></div>
-    </div></details>
-</form>
-<p id="status" role="status" aria-live="polite"></p>
-<div id="result" hidden>
-  <section><h2 id="summary"></h2><canvas id="view" role="img" aria-label="Uploaded image with numbered faults"></canvas><p class="note" id="notes"></p></section>
-  <section id="list"><div class="head"><h2>Maintenance list</h2><button type="button" id="save">Download report</button></div>
-    <div class="scroll"><table><thead><tr><th class="num">Rank</th><th>Fault</th><th>Priority</th><th class="num">Score</th><th class="num">Area</th><th>What to do</th></tr></thead><tbody id="rows"></tbody></table></div></section>
-</div>
-<p class="note foot">Results come from a research model and can be wrong. A qualified technician should confirm every fault. Images are not stored. <a href="https://github.com/MaulikSavaliya27/solar-fault-prioritization">Source code</a></p>
+<section id="inspect">
+  <div class="hero">
+    <div><h1>Which solar panel needs repair first?</h1>
+      <p class="sub">Give this page a thermal photo. It marks the faulty panels, ranks them and tells you what to do.</p>
+      <div id="inspect-examples"></div></div>
+    <div id="inspect-pick"></div>
+  </div>
+  <div class="in">
+    <div class="line noprint">
+      <label for="mode">Photo type</label>
+      <select id="mode"><option value="thermal_field">Thermal photo of many panels</option><option value="thermal_module">Thermal photo of one panel</option><option value="el_cell">EL photo of a cell</option><option value="rgb">Normal photo</option></select>
+      <span class="note">Recognised from your photo. Change it if it is wrong.</span>
+      <details><summary>Compare with an earlier inspection</summary><div class="line" style="margin-top:8px">
+        <label for="earlier">Earlier report</label><input id="earlier" type="file" accept=".json">
+        <label for="days">Days since then</label><input id="days" type="number" min="1" max="36499" value="365">
+        <button type="button" id="again">Compare</button></div></details>
+    </div>
+    <p class="status" id="inspect-status" role="status"></p>
+    <div id="inspect-result" class="stack" hidden>
+      <div class="answer" id="answer-band"><h2 id="head"></h2><p id="head2"></p></div>
+      <div class="two">
+        <div><div class="photo"><canvas id="view" class="tap" role="img" aria-label="Photo with the results drawn on it"></canvas><div class="scale" id="scale" role="group" aria-label="Priority of each fault, 0 to 100"></div></div><p class="note" id="legend" style="margin-top:10px"></p></div>
+        <div id="detail"></div>
+      </div>
+      <div id="list" class="ruled">
+        <div class="line apart"><h3>Repair list</h3><span class="line noprint"><button type="button" id="print">Print</button><button type="button" id="save">Download report</button></span></div>
+        <div class="scroll"><table class="cards"><thead><tr><th>Done</th><th>Rank</th><th>Fault</th><th>Priority</th><th class="num">Score</th><th>What to do</th></tr></thead><tbody id="rows"></tbody></table></div>
+      </div>
+      <div class="band"><h3>How the AI got here</h3><div class="flow" id="flow"></div><p class="note" id="notes" style="margin-top:16px"></p></div>
+    </div>
+  </div>
+</section>
+
+<section id="panels" hidden><div class="in">
+  <div><h2>Find the panels</h2><p class="sub">This model marks every solar panel in a normal or thermal photo.</p></div>
+  <div class="pick"><div id="panels-pick"></div><div id="panels-examples"></div></div>
+  <p class="status" id="panels-status" role="status"></p>
+  <div class="two" id="panels-result" hidden>
+    <canvas id="panels-view" role="img" aria-label="Photo with boxes around the panels"></canvas>
+    <div class="ruled"><div class="big" id="panels-n"></div><p id="panels-text"></p>
+      <div class="field" style="margin-top:22px"><label for="sure">Only show panels the AI is at least <span id="sure-n"></span> sure of</label><input id="sure" type="range" min="25" max="95" value="25"></div>
+      <p class="note">Move it right: fewer wrong boxes, but more missed panels.</p></div>
+  </div>
+  <p class="band" id="panels-score" hidden></p>
+</div></section>
+
+<section id="faults" hidden><div class="in">
+  <div><h2>Name the fault</h2><p class="sub">This model looks at a thermal photo of one panel. Bright means warm. Can you beat it?</p></div>
+  <div class="pick"><div id="faults-pick"></div><div id="faults-examples"></div></div>
+  <p class="status" id="faults-status" role="status"></p>
+  <div class="two slim" id="faults-result" hidden>
+    <canvas id="faults-view" class="fit" style="max-height:480px" role="img" aria-label="Thermal photo of one panel"></canvas>
+    <div><div id="quiz"><h3>What do you think is wrong?</h3><div class="options" id="options"></div><button type="button" id="reveal">Just show me the answer</button></div><div id="answer" hidden></div></div>
+  </div>
+  <p class="band" id="faults-score" hidden></p>
+</div></section>
+
+<section id="cracks" hidden><div class="in">
+  <div><h2>Scan for cracks</h2><p class="sub">An EL photo shows a cell glowing under current. This model colours the cracks and the areas that no longer work.</p></div>
+  <div class="pick"><div id="cracks-pick"></div><div id="cracks-examples"></div></div>
+  <p class="status" id="cracks-status" role="status"></p>
+  <div class="two" id="cracks-result" hidden>
+    <div><div class="swipe"><canvas id="cracks-view" role="img" aria-label="EL photo with the damage coloured on the right side"></canvas><input id="swipe" type="range" min="0" max="100" value="35" aria-label="Slide between photo and result"><div id="swipe-line"></div></div>
+      <p class="note" style="margin-top:10px">Drag the line. Left: the photo. Right: the damage.</p></div>
+    <div class="ruled"><h3 id="cracks-head"></h3><div id="cracks-stats" class="stack"></div>
+      <div class="steps" style="margin-top:22px"><label class="check"><input type="checkbox" id="show-crack" checked><span class="tag" style="--c:#f47230">Cracks</span></label>
+        <label class="check"><input type="checkbox" id="show-dark" checked><span class="tag" style="--c:#338ced">Dark, inactive areas</span></label>
+        <label class="check" id="truth-row"><input type="checkbox" id="show-truth"><span>Show the correct answer, marked by people</span></label></div></div>
+  </div>
+  <p class="band" id="cracks-score" hidden></p>
+</div></section>
+
+<section id="plan" hidden><div class="in">
+  <div><h2>Plan the repair</h2><p class="sub">No AI here: fixed rules turn a fault into a priority from 0 to 100. Change the rules and watch what happens.</p></div>
+  <div class="two" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))">
+    <div class="stack ruled">
+      <div class="field"><label for="p-fault">Fault</label><select id="p-fault"></select></div>
+      <div class="field"><label for="p-area">Damaged part of the panel or cell: <span id="p-area-n"></span></label><input id="p-area" type="range" min="0" max="100"></div>
+      <label class="check"><input type="checkbox" id="p-old"><span>There was an earlier inspection</span></label>
+      <div class="line" id="p-old-row" hidden><label for="p-old-area">Damaged part then: <span id="p-old-n"></span></label><input id="p-old-area" type="range" min="0" max="100" value="0"><label for="p-days">Days since then</label><input id="p-days" type="number" min="1" max="36499" value="180"></div>
+      <h3 style="margin:10px 0 0">What should count most?</h3>
+      <div class="field"><label for="w-severity">How serious it is: <span id="w-severity-n"></span></label><input id="w-severity" type="range" min="5" max="100"></div>
+      <div class="field"><label for="w-area">How much is damaged: <span id="w-area-n"></span></label><input id="w-area" type="range" min="0" max="100"></div>
+      <div class="field"><label for="w-worsening">How fast it gets worse: <span id="w-worsening-n"></span></label><input id="w-worsening" type="range" min="0" max="100"></div>
+      <label class="check"><input type="checkbox" id="p-safety" checked><span>Never let a fault with a fire or shock risk score low</span></label>
+      <div><button type="button" id="w-reset">Back to our rules</button></div>
+    </div>
+    <div class="ruled"><div class="with"><div id="p-glyph"></div><div><div class="line"><span class="big" id="p-score"></span><span id="p-band"></span></div><div class="parts" id="p-parts"></div><div id="p-legend"></div><p class="note" id="p-floor"></p></div></div><div id="p-advice" style="margin-top:24px"></div></div>
+  </div>
+  <div class="ruled"><h3>How these rules rank every fault</h3><div class="ranks" id="p-all"></div></div>
+  <div class="ruled" id="p-list" hidden><h3>Your last inspection with these rules</h3><div class="scroll"><table><thead><tr><th>Rank now</th><th>Before</th><th>Fault</th><th>Priority</th><th class="num">Score</th></tr></thead><tbody id="p-rows"></tbody></table></div></div>
+  <p class="band">The rules are our own judgement. No dataset says which repair is most urgent, so an expert still has to check them.</p>
+</div></section>
+
+<section id="about" hidden><div class="in">
+  <div><h2>How good is it?</h2><p class="sub">Four trained models, measured on test photos that were kept out of the training. 1.00 is perfect.</p></div>
+  <div class="figures" id="scores"></div>
+  <div class="ruled"><h3>Which photo can show what?</h3><div class="scroll"><table><thead><tr><th>Photo</th><th>Panels</th><th>Faults</th><th>Damage picture</th><th>Repair list</th></tr></thead><tbody>
+    <tr><td>Thermal, many panels</td><td>Yes</td><td>Yes</td><td>No</td><td>Yes</td></tr><tr><td>Thermal, one panel</td><td>No</td><td>Yes</td><td>No</td><td>Yes</td></tr>
+    <tr><td>EL photo of a cell</td><td>No</td><td>Yes</td><td>Yes</td><td>Yes</td></tr><tr><td>Normal photo</td><td>Yes</td><td>No</td><td>No</td><td>No</td></tr></tbody></table></div></div>
+  <div class="band"><h3>Limits you should know</h3><ul style="margin:0;padding-left:20px;max-width:80ch">
+    <li>Normal photos: the website finds the panels, but not their faults. No model was trained for that yet.</li>
+    <li>In a photo with many panels, each one is compared with the others. A problem that all panels share is not found, and faint hot spots can be missed.</li>
+    <li>The models were tested on photos from the same collections they learned from. Other cameras can give worse results.</li>
+    <li>The repair steps were written with AI from the manuals and corrected against them. No technician has checked them yet.</li></ul></div>
+</div></section>
 </main>
-<script>
-const $=id=>document.getElementById(id);
-const COLOR={urgent:'#dc3c3d',high:'#f18a59',medium:'#fbb315',low:'#338ced'};
-let report=null,image=null,picked=null;
-const NAMES={shading_vegetation:'Shading or vegetation',substring_bypass_diode:'Substring or bypass diode',dark_inactive:'Dark, inactive area'};
-const words=s=>{if(NAMES[s])return NAMES[s];s=s.replaceAll('_',' ');return s[0].toUpperCase()+s.slice(1)};
-function status(text,error){$('status').textContent=text;$('status').className=error?'error':''}
-fetch('api/health').then(r=>r.json()).then(h=>{
-  for(const o of $('mode').options)if(!h.modes[o.value]){o.disabled=true;o.textContent+=' (not available yet)'}
-  const first=[...$('mode').options].find(o=>!o.disabled);
-  if(first)$('mode').value=first.value;else{status('No trained models are installed yet.',true);$('go').disabled=true}
-}).catch(()=>status('The server is not responding.',true));
-$('form').addEventListener('submit',async e=>{
-  e.preventDefault();
-  const data=new FormData($('form'));
-  if(!$('previous').files.length){data.delete('previous');data.delete('days')}
-  $('go').disabled=true;$('result').hidden=true;status('Analysing the image. This can take up to a minute.');
-  try{
-    const r=await fetch('api/analyze',{method:'POST',body:data});
-    const body=await r.json().catch(()=>({}));
-    if(!r.ok)throw new Error(typeof body.detail==='string'?body.detail:'The analysis failed. Please try again.');
-    report=body;picked=null;
-    image=await createImageBitmap($('file').files[0]).catch(()=>null);
-    show();status('');
-  }catch(err){status(err.message,true)}
-  $('go').disabled=false;
-});
-function show(){
-  const n=report.faults.length,p=report.panels;
-  $('summary').textContent=report.mode==='rgb'?`${p} panel${p===1?'':'s'} found`:`${n} fault${n===1?'':'s'} in ${p} ${report.mode==='el_cell'?'cell':'panel'}${p===1?'':'s'}`;
-  $('notes').textContent=report.notes.join(' ');
-  $('list').hidden=report.mode==='rgb'||!n;
-  $('rows').replaceChildren(...report.faults.map(f=>{
-    const tr=document.createElement('tr');tr.tabIndex=0;
-    const cells=[f.rank,words(f.fault)+(f.needs_review?' (uncertain, check by eye)':''),words(f.band),f.score.toFixed(0),(f.area*100).toFixed(0)+'%',f.advice.action+' '+f.advice.check];
-    cells.forEach((c,i)=>{const td=document.createElement('td');td.textContent=c;if([0,3,4].includes(i))td.className='num';
-      if(i===5&&f.manual_advice){
-        const d=document.createElement('details'),s=document.createElement('summary'),o=document.createElement('ol'),p=document.createElement('p');
-        s.textContent='Steps from the manuals (written with AI, not checked by a technician)';
-        f.manual_advice.steps.forEach(x=>{const l=document.createElement('li');l.textContent=x.text+' ['+x.sources.join(', ')+']';o.append(l)});
-        p.textContent='Sources: '+f.manual_advice.sources.map((x,n)=>`[${n+1}] ${x.title}, PDF page ${x.page}`).join('; ');
-        d.append(s,o,p);d.onclick=e=>e.stopPropagation();d.onkeydown=e=>e.stopPropagation();td.append(d)}
-      tr.append(td)});
-    const pick=()=>{picked=picked===f.rank?null:f.rank;[...$('rows').children].forEach((r,i)=>r.classList.toggle('on',report.faults[i].rank===picked));draw()};
-    tr.onclick=pick;tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick()}};
-    return tr}));
-  $('result').hidden=false;draw();
-}
-function draw(){
-  const c=$('view'),k=Math.max(1,900/report.width);c.width=report.width*k;c.height=report.height*k;
-  const g=c.getContext('2d');
-  if(image)g.drawImage(image,0,0,c.width,c.height);else{g.fillStyle='#444';g.fillRect(0,0,c.width,c.height)}
-  const u=c.width/900,box=b=>g.strokeRect(b[0]*k,b[1]*k,(b[2]-b[0])*k,(b[3]-b[1])*k);
-  if(report.mode==='rgb'||report.mode==='thermal_field'){g.lineWidth=u;g.strokeStyle='rgba(255,255,255,.65)';report.panel_boxes.forEach(box)}
-  g.font=`600 ${13*u}px system-ui,sans-serif`;g.textBaseline='top';
-  for(const f of [...report.faults].reverse()){
-    g.globalAlpha=picked&&picked!==f.rank?.25:1;g.strokeStyle=COLOR[f.band];g.lineWidth=(picked===f.rank?5:2.5)*u;box(f.box);
-    const t=String(f.rank),w=g.measureText(t).width+8*u,x=f.box[0]*k,y=f.box[1]*k;
-    g.fillStyle='#191919';g.fillRect(x,y,w,18*u);g.fillStyle='#fff';g.fillText(t,x+4*u,y+3*u);
-  }
-  g.globalAlpha=1;
-}
-$('save').onclick=()=>{
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
-  a.download='solar-fault-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
-</script>
+<footer><p class="note">Study project. Results can be wrong: a qualified technician must confirm every fault. Photos are not stored. <a href="https://github.com/MaulikSavaliya27/solar-fault-prioritization">Source code</a></p></footer>
+<script src="static/page.js"></script>
 </body>
 </html>

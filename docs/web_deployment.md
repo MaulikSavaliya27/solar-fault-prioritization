@@ -16,11 +16,13 @@ upload a photo      checks the file                 find panels, classify or seg
 
 1. **Get the weights.** The `report` job collects them in `models/` on the cluster. Copy that folder to this PC with MobaXterm
    (left-hand file panel), into the repository folder. Do this before your cluster account ends.
-2. **Try it locally:**
+2. **Try it locally:** double-click `start_website.bat` (Windows). It installs the packages once, then opens http://127.0.0.1:7860.
+   On other systems:
    ```bash
    pip install torch torchvision -r requirements-web.txt
    uvicorn webapp.app:app --port 7860          # open http://localhost:7860
    ```
+   The example photos come from `runs/examples` (made on the cluster by `bash slurm/pack.sh`). Without them the site works with uploads only.
 3. **Put it online** with the `Dockerfile`, on any host that runs containers. Plan for at least 4 GB of memory. `models/` is not in Git,
    so upload it to the host separately. For Hugging Face Spaces, upload the two files in
    `deploy/huggingface/` and the `models/` folder; the code is taken from GitHub. This needs their PRO plan (9 USD a month, checked December 2026):
@@ -32,6 +34,7 @@ upload a photo      checks the file                 find panels, classify or seg
 | Question | Why it matters |
 |---|---|
 | YOLO licence | Settled: Ultralytics YOLO is AGPL-3.0, so this project is public under the same licence and the site links to its source. Keep the repository public, up to date with the live site, and the link in place. |
+| Example photos | They belong to the datasets. Check each licence before showing them on a public site; locally they are fine. |
 | Dataset licences | Part of the Pratt EL set comes from ELPV (CC BY-NC-SA, non-commercial) and the Pratt set has no licence file. Fine for study; check before any commercial use. |
 | Who may use it | The app has no login and no rate limit. Add both, or keep the link private, before sharing it widely. |
 | Responsibility | Results can be wrong. The page says that a technician must confirm every fault; keep that notice. |

@@ -27,7 +27,8 @@ upload a photo      checks the file                 find panels, classify or seg
    so upload it to the host separately.
 
    **Hugging Face, free** (checked December 2026: up to 2 Gradio Spaces on ZeroGPU, for accounts older than 30 days with a verified email):
-   `python deploy/huggingface/build_space.py ../hf_space` collects the code, the models and the allowed example photos in one folder. Upload
+   double-click `put_online.bat`, or run `hf auth login` and `python deploy/huggingface/upload.py`. It creates the Space, uploads and waits.
+   By hand: `python deploy/huggingface/build_space.py ../hf_space` collects the code, the models and the allowed example photos in one folder. Upload
    that folder to a new Space with the Gradio SDK and ZeroGPU hardware. Photos are analysed on the shared GPU. Each visitor has a few free GPU
    minutes a day; after that the page uses the processor.
 

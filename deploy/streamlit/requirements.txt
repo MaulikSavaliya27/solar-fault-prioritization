@@ -1,0 +1,11 @@
+# direct links: the normal Linux version of PyTorch is several GB larger, because it includes GPU support
+torch @ https://download-r2.pytorch.org/whl/cpu/torch-2.13.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl
+torchvision @ https://download-r2.pytorch.org/whl/cpu/torchvision-0.28.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl
+streamlit==1.68.0
+fastapi
+python-multipart
+numpy
+pillow
+pyyaml
+ultralytics==8.4.250
+huggingface_hub

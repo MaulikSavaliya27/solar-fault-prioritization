@@ -26,6 +26,11 @@ upload a photo      checks the file                 find panels, classify or seg
 3. **Put it online** with the `Dockerfile`, on any host that runs containers. Plan for at least 4 GB of memory. `models/` is not in Git,
    so upload it to the host separately.
 
+   **Streamlit Community Cloud, free** (no 30-day rule; about 2.7 GB of memory, the site needs about 1.7): on https://share.streamlit.io choose
+   this repository, branch `main` and the main file `deploy/streamlit/streamlit_app.py`, with Python 3.12. The models and example photos come
+   from https://huggingface.co/MaulikS27/solar-fault-models. After changing a model, run `python deploy/streamlit/upload_files.py` and write the
+   new revision into `deploy/streamlit/page.py`. The site sleeps after 12 hours without visitors; a visitor wakes it with one click.
+
    **Hugging Face, free** (checked December 2026: up to 2 Gradio Spaces on ZeroGPU, for accounts older than 30 days with a verified email):
    double-click `put_online.bat`, or run `hf auth login` and `python deploy/huggingface/upload.py`. It creates the Space, uploads and waits.
    By hand: `python deploy/huggingface/build_space.py ../hf_space` collects the code, the models and the allowed example photos in one folder. Upload

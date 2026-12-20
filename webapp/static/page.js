@@ -576,7 +576,7 @@ go();
     const [h, e, p, r] = await Promise.all([api('health'), api('examples'), api('planner'), api('results')]);
     [EX, PLAN, RES, HOSTED] = [e, p, r, h.hosted];
     document.body.classList.toggle('hosted', HOSTED);
-    if (HOSTED) {
+    if (h.gpu) {
       gpu = import('./vendor/gradio-client.js').then(m => m.Client.connect(new URL('.', location.href).href.replace(/\/$/, '')));
       gpu.catch(() => { gpu = null; });
     }

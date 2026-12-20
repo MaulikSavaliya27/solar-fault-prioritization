@@ -7,7 +7,7 @@ import os
 
 os.environ.setdefault("YOLO_CONFIG_DIR", "/tmp")
 os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")
-os.environ["HOSTED"] = "1"
+os.environ["HOSTED"] = "gpu"
 
 import spaces  # noqa: E402  must come before torch
 

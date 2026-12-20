@@ -24,9 +24,14 @@ upload a photo      checks the file                 find panels, classify or seg
    ```
    The example photos come from `runs/examples` (made on the cluster by `bash slurm/pack.sh`). Without them the site works with uploads only.
 3. **Put it online** with the `Dockerfile`, on any host that runs containers. Plan for at least 4 GB of memory. `models/` is not in Git,
-   so upload it to the host separately. For Hugging Face Spaces, upload the two files in
-   `deploy/huggingface/` and the `models/` folder; the code is taken from GitHub. This needs their PRO plan (9 USD a month, checked December 2026):
-   free accounts cannot create Docker Spaces, only up to 2 Gradio Spaces on ZeroGPU, once the account is 30 days old.
+   so upload it to the host separately.
+
+   **Hugging Face, free** (checked December 2026: up to 2 Gradio Spaces on ZeroGPU, for accounts older than 30 days with a verified email):
+   `python deploy/huggingface/build_space.py ../hf_space` collects the code, the models and the allowed example photos in one folder. Upload
+   that folder to a new Space with the Gradio SDK and ZeroGPU hardware. Photos are analysed on the shared GPU. Each visitor has a few free GPU
+   minutes a day; after that the page uses the processor.
+
+   **Hugging Face, PRO plan** (9 USD a month): a Docker Space with the two files in `deploy/huggingface/docker/` and the `models/` folder.
 4. **Check** `/api/health` on the live site: it lists which image types are ready.
 
 ## Decide before going public
@@ -34,7 +39,7 @@ upload a photo      checks the file                 find panels, classify or seg
 | Question | Why it matters |
 |---|---|
 | YOLO licence | Settled: Ultralytics YOLO is AGPL-3.0, so this project is public under the same licence and the site links to its source. Keep the repository public, up to date with the live site, and the link in place. |
-| Example photos | They belong to the datasets. Check each licence before showing them on a public site; locally they are fine. |
+| Example photos | PVIS-10K, CTU, Zenodo 16420123 and sUAS IR are CC BY 4.0, InfraredSolarModules is MIT: they may be shown with credit. The EL photos (Pratt) have no licence, so `build_space.py` leaves them out. |
 | Dataset licences | Part of the Pratt EL set comes from ELPV (CC BY-NC-SA, non-commercial) and the Pratt set has no licence file. Fine for study; check before any commercial use. |
 | Who may use it | The app has no login and no rate limit. Add both, or keep the link private, before sharing it widely. |
 | Responsibility | Results can be wrong. The page says that a technician must confirm every fault; keep that notice. |

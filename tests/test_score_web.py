@@ -163,3 +163,21 @@ def test_preview_shows_files_the_browser_cannot(client):
     r = client.post("/api/preview", files={"file": ("a.tif", buf.getvalue())})
     assert r.status_code == 200 and Image.open(io.BytesIO(r.content)).format == "JPEG"
     assert client.post("/api/preview", files={"file": ("a.tif", b"no photo")}).status_code == 400
+
+
+def test_hosted_version_leaves_out_photos_without_a_licence(tmp_path):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("build_space", score.CONFIGS.parent / "deploy/huggingface/build_space.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    ex, models = tmp_path / "ex", tmp_path / "models"
+    ex.mkdir(), models.mkdir()
+    (models / "classifier.pt").write_bytes(b"x"), (models / "notes.txt").write_bytes(b"x")
+    (ex / "a.jpg").write_bytes(b"x"), (ex / "el.png").write_bytes(b"x")
+    (ex / "examples.json").write_text(json.dumps([{"mode": "rgb", "file": "a.jpg", "source": "ctu"}, {"mode": "el_cell", "file": "el.png", "source": "CSIR"}]))
+    assert tool.build(tmp_path / "out", ex, models)["photos"] == 1
+    out = tmp_path / "out"
+    assert (out / "app.py").exists() and (out / "webapp/static/vendor/gradio-client.js").exists() and (out / "models/classifier.pt").exists()
+    assert not (out / "runs/examples/el.png").exists() and not (out / "models/notes.txt").exists()
+    with pytest.raises(SystemExit):  # never overwrites
+        tool.build(out, ex, models)

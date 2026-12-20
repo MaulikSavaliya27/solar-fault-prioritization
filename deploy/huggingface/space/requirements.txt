@@ -1,0 +1,9 @@
+spaces
+torch==2.13.0
+torchvision
+fastapi
+python-multipart
+numpy
+pillow
+pyyaml
+ultralytics

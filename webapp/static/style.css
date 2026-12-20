@@ -9,7 +9,7 @@
 --c1:light-dark(#257de0,#338ced);--c2:light-dark(#00b894,#00a888);--c3:light-dark(#6a4ce2,#9887ef);
 --side:max(4vw,16px)}
 *{box-sizing:border-box;min-width:0}
-[hidden]{display:none!important}
+[hidden],body.hosted .local,body:not(.hosted) .online{display:none!important}
 html{scroll-padding-top:16px}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.5 Barlow,"Segoe UI",Arial,sans-serif;overflow-x:clip}
 h1,h2,h3,.big,nav a,.plate b{font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;font-weight:600}

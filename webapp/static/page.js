@@ -59,7 +59,25 @@ function form(values) {
   for (const k in values) d.append(k, values[k]);
   return {method: 'POST', body: d};
 }
-const analyse = (file, mode, previous, days) => api('analyze', form(previous ? {file, mode, previous, days} : {file, mode}));
+let HOSTED = false, gpu = null;  // on Hugging Face: the connection to the shared GPU
+const base64 = f => new Promise((ok, no) => {
+  const r = new FileReader();
+  r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1));
+  r.onerror = no;
+  r.readAsDataURL(f);
+});
+async function analyse(file, mode, previous, days) {
+  if (gpu) {
+    try {
+      const job = (await gpu).predict('/analyze', [await base64(file), mode, previous ? await previous.text() : '', +days || 365]);
+      const late = new Promise((ok, no) => setTimeout(no, 45000, new Error('the GPU is busy')));
+      return JSON.parse((await Promise.race([job, late])).data[0]);
+    } catch (e) {
+      console.info('No GPU, using the processor:', e?.message || e);  // daily GPU time used up, or a file the server refuses: the next call says why
+    }
+  }
+  return api('analyze', form(previous ? {file, mode, previous, days} : {file, mode}));
+}
 const guess = async (file, ex) => ex ? ex.mode : (await api('guess', form({file}))).mode;
 
 // ---------------------------------------------------------------- photo picker: upload or example
@@ -119,7 +137,7 @@ function picker(id, modes, label, use) {
     }
   }
   $(id + '-pick').replaceChildren(drop);
-  $(id + '-examples').replaceChildren(el('h3', {}, row.children.length ? 'Try one of ours' : 'No example photos are installed'), row);
+  $(id + '-examples').replaceChildren(el('h3', {}, row.children.length ? 'Try one of ours' : HOSTED ? 'Please choose your own photo. Ours may not be shown on a public website.' : 'No example photos are installed'), row);
 }
 function paint(canvas, img, w, h, least = 900) {
   const k = Math.max(1, least / w), g = canvas.getContext('2d');
@@ -556,7 +574,12 @@ go();
 (async () => {
   try {
     const [h, e, p, r] = await Promise.all([api('health'), api('examples'), api('planner'), api('results')]);
-    [EX, PLAN, RES] = [e, p, r];
+    [EX, PLAN, RES, HOSTED] = [e, p, r, h.hosted];
+    document.body.classList.toggle('hosted', HOSTED);
+    if (HOSTED) {
+      gpu = import('./vendor/gradio-client.js').then(m => m.Client.connect(new URL('.', location.href).href.replace(/\/$/, '')));
+      gpu.catch(() => { gpu = null; });
+    }
     for (const o of $('mode').options) if (!h.modes[o.value]) { o.disabled = true; o.textContent += ' (not installed)'; }
     picker('inspect', [['thermal_field', [10, 2, 12, 1, 6], 'Thermal'], ['el_cell', [12, 17, 20], 'EL'], ['thermal_module', [1, 21], 'One panel'], ['rgb', [1, 9], 'Normal']], 'Choose a photo', inspect);
     picker('panels', [['rgb'], ['thermal_field']], 'Choose a normal or thermal photo', findPanels);
@@ -575,7 +598,7 @@ go();
     drawPanels();
     scores();
     library();
-    for (const i of document.querySelectorAll('img[data-ex]')) { const x = pick(i.dataset.ex); if (x) i.src = `api/examples/${x.id}/file`; else i.remove(); }
+    for (const i of document.querySelectorAll('img[data-ex]')) { const x = pick(i.dataset.ex); if (x) i.src = `api/examples/${x.id}/file`; else i.replaceWith(glyph('crack', 200)); }
     await faultGuide();
   } catch (e) {
     say('inspect-status', 'The server is not responding. Start it again and reload the page.', true);

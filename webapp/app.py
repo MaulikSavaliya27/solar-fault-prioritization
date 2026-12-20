@@ -57,7 +57,7 @@ def home():
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "modes": pipe.available()}
+    return {"status": "ok", "modes": pipe.available(), "hosted": bool(os.environ.get("HOSTED"))}
 
 
 @app.post("/api/analyze")

@@ -110,7 +110,7 @@ function show(){
     cells.forEach((c,i)=>{const td=document.createElement('td');td.textContent=c;if([0,3,4].includes(i))td.className='num';
       if(i===5&&f.manual_advice){
         const d=document.createElement('details'),s=document.createElement('summary'),o=document.createElement('ol'),p=document.createElement('p');
-        s.textContent='Steps from the manuals (written by AI, not checked by an expert)';
+        s.textContent='Steps from the manuals (written with AI, not checked by a technician)';
         f.manual_advice.steps.forEach(x=>{const l=document.createElement('li');l.textContent=x.text+' ['+x.sources.join(', ')+']';o.append(l)});
         p.textContent='Sources: '+f.manual_advice.sources.map((x,n)=>`[${n+1}] ${x.title}, PDF page ${x.page}`).join('; ');
         d.append(s,o,p);d.onclick=e=>e.stopPropagation();d.onkeydown=e=>e.stopPropagation();td.append(d)}

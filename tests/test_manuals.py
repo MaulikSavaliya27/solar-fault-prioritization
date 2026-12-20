@@ -65,11 +65,12 @@ def test_whole_page_is_restored():
         assert manuals.whole_page(items, "a", 1)["text"] == text
 
 
-def test_web_app_gets_the_advice(tmp_path):
-    a = {"steps": [{"text": "Wear gloves", "sources": [1]}], "sources": [{"title": "B", "page": 9}]}
-    (tmp_path / "runs/manuals").mkdir(parents=True)
-    (tmp_path / "runs/manuals/advice.json").write_text(json.dumps({"faults": {"soiling": a}}))
-    pipeline.export(tmp_path / "runs", tmp_path / "models")
-    p = pipeline.Pipeline(tmp_path / "models")
-    assert p._finding(1, [0, 0, 1, 1], "soiling", .9, None)["manual_advice"] == a
-    assert "manual_advice" not in p._finding(1, [0, 0, 1, 1], "cracking", .9, None)
+def test_website_advice(tmp_path):
+    p = pipeline.Pipeline(tmp_path)
+    assert set(p.manual) == set(load_rules()["faults"]) - {"normal"}
+    for a in p.manual.values():
+        assert {n for s in a["steps"] for n in s["sources"]} == set(range(1, len(a["sources"]) + 1))
+    assert p._finding(1, [0, 0, 1, 1], "soiling", .9, None)["manual_advice"] == p.manual["soiling"]
+    assert "manual_advice" not in p._finding(1, [0, 0, 1, 1], "normal", .9, None)
+    diode = " ".join(s["text"] for s in p.manual["substring_bypass_diode"]["steps"])
+    assert "No signal there means the diode works" in diode  # the first AI version had this reversed

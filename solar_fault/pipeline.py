@@ -29,8 +29,8 @@ class Pipeline:
         self.dir, self.dev = Path(models), dev or torch.device("cpu")
         self.rules = load_rules()
         self.advice = yaml.safe_load((CONFIGS / "advice.yaml").read_text())
-        manual = self.dir / "manual_advice.json"  # written by solar_fault.manuals; the web app works without it
-        self.manual = json.loads(manual.read_text(encoding="utf-8"))["faults"] if manual.exists() else {}
+        # the corrected version; the raw output of the language model (runs/manuals/advice.json) is never shown on the website
+        self.manual = json.loads((CONFIGS / "manual_advice.json").read_text(encoding="utf-8"))["faults"]
         self.loaded, self.lock = {}, threading.Lock()
 
     def available(self) -> dict[str, bool]:
@@ -167,10 +167,6 @@ def export(runs: Path, out: Path) -> None:
         m = run / "metrics_test.json"
         info[key] = json.loads(m.read_text()) if m.exists() else None
         print(f"  {key}: {(out / FILES[key]).stat().st_size / 1e6:.0f} MB")
-    advice = runs / "manuals/advice.json"
-    if advice.exists():
-        shutil.copyfile(advice, out / "manual_advice.json")
-        print("  manual_advice: copied")
     (out / "metrics.json").write_text(json.dumps(info, indent=2))
 
 

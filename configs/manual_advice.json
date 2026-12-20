@@ -1,0 +1,402 @@
+{
+ "made_by": "Drafted by Qwen3-14B from the manuals, then corrected step by step against the cited pages by Claude (Anthropic).",
+ "reviewed_by_expert": false,
+ "faults": {
+  "soiling": {
+   "steps": [
+    {
+     "text": "Before cleaning, check the modules for cracks, damage and loose joints. Do not clean modules with damaged glass or exposed wires: risk of electric shock.",
+     "sources": [
+      1
+     ]
+    },
+    {
+     "text": "Clean in the early morning or late evening, when there is little sunlight and the modules are cool. Disconnect the circuits first and wear insulated gloves and insulated shoes.",
+     "sources": [
+      2,
+      1
+     ]
+    },
+    {
+     "text": "Sweep off dust and leaves with a dry cloth. If the glass is clean after that, stop here.",
+     "sources": [
+      1,
+      3
+     ]
+    },
+    {
+     "text": "For stuck dirt such as bird droppings, spray water on the spot and use a soft brush. Use a mix of water and alcohol only for oily dirt. Do not use hard objects or corrosive chemicals.",
+     "sources": [
+      1,
+      3
+     ]
+    }
+   ],
+   "sources": [
+    {
+     "title": "Sungrow 2026, Installation and Maintenance Manual of PV Modules",
+     "page": 34
+    },
+    {
+     "title": "Sungrow 2026, Installation and Maintenance Manual of PV Modules",
+     "page": 33
+    },
+    {
+     "title": "Sungrow 2026, Installation and Maintenance Manual of PV Modules",
+     "page": 35
+    }
+   ]
+  },
+  "shading_vegetation": {
+   "steps": [
+    {
+     "text": "Find what casts the shadow and remove it: the place must be free of shade and obstacles all year.",
+     "sources": [
+      1
+     ]
+    },
+    {
+     "text": "Do not leave it for later. Lasting or frequent shading damages the module and can void the warranty.",
+     "sources": [
+      1,
+      2
+     ]
+    }
+   ],
+   "sources": [
+    {
+     "title": "Suntech 2026, Global Installation Guide for Standard Photovoltaic Modules",
+     "page": 8
+    },
+    {
+     "title": "Sungrow 2026, Installation and Maintenance Manual of PV Modules",
+     "page": 18
+    }
+   ]
+  },
+  "cracking": {
+   "steps": [
+    {
+     "text": "Do not wash or touch a module with broken glass or exposed wires without protection: risk of electric shock, higher when it is wet.",
+     "sources": [
+      1,
+      2
+     ]
+    },
+    {
+     "text": "Check the module for broken glass, cracked cells, a broken back sheet, damaged cables and a faulty junction box.",
+     "sources": [
+      3
+     ]
+    },
+    {
+     "text": "If damage is confirmed, tell the supplier promptly and have the module replaced with an identical type.",
+     "sources": [
+      3
+     ]
+    },
+    {
+     "text": "Do not stand on the glass: this causes fine cracks in the cells.",
+     "sources": [
+      3
+     ]
+    }
+   ],
+   "sources": [
+    {
+     "title": "Sungrow 2026, Installation and Maintenance Manual of PV Modules",
+     "page": 33
+    },
+    {
+     "title": "Sungrow 2026, Installation and Maintenance Manual of PV Modules",
+     "page": 34
+    },
+    {
+     "title": "Suntech 2026, Global Installation Guide for Standard Photovoltaic Modules",
+     "page": 29
+    }
+   ]
+  },
+  "single_cell_hotspot": {
+   "steps": [
+    {
+     "text": "Look at the hot cell first: a shadow, a leaf or lichen can cause it, and so can a defective or delaminated cell.",
+     "sources": [
+      1
+     ]
+    },
+    {
+     "text": "Clean the module if something covers the cell, then take the thermal image again.",
+     "sources": [
+      1
+     ]
+    },
+    {
+     "text": "Take the image on a sunny, cloudless day with at least 700 W/m2 at the modules, and watch out for reflections.",
+     "sources": [
+      2
+     ]
+    },
+    {
+     "text": "Check the back sheet for bulges and for marks of heating or burning.",
+     "sources": [
+      3
+     ]
+    }
+   ],
+   "sources": [
+    {
+     "title": "IEA PVPS T13-01:2014, Review of Failures of Photovoltaic Modules",
+     "page": 41
+    },
+    {
+     "title": "IEA PVPS T13-01:2014, Review of Failures of Photovoltaic Modules",
+     "page": 40
+    },
+    {
+     "title": "Sungrow 2026, Installation and Maintenance Manual of PV Modules",
+     "page": 33
+    }
+   ]
+  },
+  "multi_cell_hotspot": {
+   "steps": [
+    {
+     "text": "Check the back sheet for bulges and for marks of heating or burning.",
+     "sources": [
+      1
+     ]
+    },
+    {
+     "text": "If single cells are warmer without a clear pattern, check the wiring: the whole module may be short-circuited by its bypass diodes or a wrong connection.",
+     "sources": [
+      2
+     ]
+    },
+    {
+     "text": "If only part of a cell is hot, suspect a broken cell or a disconnected string interconnect.",
+     "sources": [
+      2
+     ]
+    },
+    {
+     "text": "If part of a sub-string is much hotter than the rest, suspect a missing or open bypass diode. This can be a severe fire hazard.",
+     "sources": [
+      2
+     ]
+    }
+   ],
+   "sources": [
+    {
+     "title": "Sungrow 2026, Installation and Maintenance Manual of PV Modules",
+     "page": 33
+    },
+    {
+     "title": "IEA PVPS T13-01:2014, Review of Failures of Photovoltaic Modules",
+     "page": 41
+    }
+   ]
+  },
+  "substring_bypass_diode": {
+   "steps": [
+    {
+     "text": "Confirm the pattern in the thermal image: one row of cells (a sub-string) is warmer than the others. The sub-string or its bypass diode is short-circuited, or the sub-string is open.",
+     "sources": [
+      1
+     ]
+    },
+    {
+     "text": "Look for burn marks along the cell edges on the back sheet. In one field study, all sub-modules with burn marks had defective bypass diodes.",
+     "sources": [
+      2
+     ]
+    },
+    {
+     "text": "A specialist can test the diode with a signal transmission device: stop the system, then shade one sub-module with a rubber sheet. No signal there means the diode works. A signal there means the diode is open and has failed.",
+     "sources": [
+      3
+     ]
+    },
+    {
+     "text": "Do not open the junction box yourself. Contact the module maker if you suspect a failed diode.",
+     "sources": [
+      4
+     ]
+    }
+   ],
+   "sources": [
+    {
+     "title": "IEA PVPS T13-01:2014, Review of Failures of Photovoltaic Modules",
+     "page": 41
+    },
+    {
+     "title": "IEA PVPS T13-01:2014, Review of Failures of Photovoltaic Modules",
+     "page": 93
+    },
+    {
+     "title": "IEA PVPS T13-01:2014, Review of Failures of Photovoltaic Modules",
+     "page": 57
+    },
+    {
+     "title": "Suntech 2026, Global Installation Guide for Standard Photovoltaic Modules",
+     "page": 24
+    }
+   ]
+  },
+  "multi_substring": {
+   "steps": [
+    {
+     "text": "Check the wiring: the module may be short-circuited by its bypass diodes or a wrong connection, and then gives almost no power.",
+     "sources": [
+      1
+     ]
+    },
+    {
+     "text": "Look at the junction box from outside: is it loose, open or badly closed? Moisture inside corrodes the connections, and bad wiring can cause arcing and start a fire.",
+     "sources": [
+      2
+     ]
+    },
+    {
+     "text": "Do not open the junction box yourself. Contact the module maker if you suspect a failed diode.",
+     "sources": [
+      3
+     ]
+    }
+   ],
+   "sources": [
+    {
+     "title": "IEA PVPS T13-01:2014, Review of Failures of Photovoltaic Modules",
+     "page": 41
+    },
+    {
+     "title": "IEA PVPS T13-01:2014, Review of Failures of Photovoltaic Modules",
+     "page": 64
+    },
+    {
+     "title": "Suntech 2026, Global Installation Guide for Standard Photovoltaic Modules",
+     "page": 24
+    }
+   ]
+  },
+  "module_offline": {
+   "steps": [
+    {
+     "text": "Check the wiring first. A whole module that is warmer than the others is often just not connected, and the module itself normally still works.",
+     "sources": [
+      1
+     ]
+    },
+    {
+     "text": "Never plug or unplug connectors while the modules are energized.",
+     "sources": [
+      2
+     ]
+    },
+    {
+     "text": "Check that the connectors are well sealed and not loose, deformed or corroded, and that the cables are undamaged.",
+     "sources": [
+      3
+     ]
+    },
+    {
+     "text": "Have qualified staff check the fuses and compare the voltage and current of the string with the expected values.",
+     "sources": [
+      4
+     ]
+    }
+   ],
+   "sources": [
+    {
+     "title": "IEA PVPS T13-01:2014, Review of Failures of Photovoltaic Modules",
+     "page": 41
+    },
+    {
+     "title": "Suntech 2026, Global Installation Guide for Standard Photovoltaic Modules",
+     "page": 24
+    },
+    {
+     "title": "Sungrow 2026, Installation and Maintenance Manual of PV Modules",
+     "page": 33
+    },
+    {
+     "title": "ADB 2023, Installation and Operations Manual for Grid-Connected Rooftop Photovoltaic Systems (CC BY 3.0 IGO)",
+     "page": 45
+    }
+   ]
+  },
+  "crack": {
+   "steps": [
+    {
+     "text": "Confirm the crack in the electroluminescence (EL) image: it is a dark grey line of mostly constant width. If the brightness changes abruptly at the line, it is a crack that already reduces conductivity.",
+     "sources": [
+      1
+     ]
+    },
+    {
+     "text": "Sort it by effect: class A has no electrical loss, B has losses, C isolates a part of the cell.",
+     "sources": [
+      2
+     ]
+    },
+    {
+     "text": "Measure how much of the cell is cut off. More than 8% is not acceptable and brings a risk of hot spots.",
+     "sources": [
+      3
+     ]
+    }
+   ],
+   "sources": [
+    {
+     "title": "IEA PVPS T13-01:2014, Review of Failures of Photovoltaic Modules",
+     "page": 48
+    },
+    {
+     "title": "IEA PVPS T13-01:2014, Review of Failures of Photovoltaic Modules",
+     "page": 106
+    },
+    {
+     "title": "IEA PVPS T13-01:2014, Review of Failures of Photovoltaic Modules",
+     "page": 71
+    }
+   ]
+  },
+  "dark_inactive": {
+   "steps": [
+    {
+     "text": "Measure the dark part as a share of the cell. Above 8%, the power loss grows with the area and there is a risk of hot spots.",
+     "sources": [
+      1,
+      2
+     ]
+    },
+    {
+     "text": "At 50% or more, expect a loss of about one third of the module's power, because the bypass diode switches that sub-string off.",
+     "sources": [
+      1
+     ]
+    },
+    {
+     "text": "Look for cracks around the dark part in the EL image: an abrupt change in brightness at a dark grey line is a crack.",
+     "sources": [
+      3
+     ]
+    }
+   ],
+   "sources": [
+    {
+     "title": "IEA PVPS T13-01:2014, Review of Failures of Photovoltaic Modules",
+     "page": 70
+    },
+    {
+     "title": "IEA PVPS T13-01:2014, Review of Failures of Photovoltaic Modules",
+     "page": 71
+    },
+    {
+     "title": "IEA PVPS T13-01:2014, Review of Failures of Photovoltaic Modules",
+     "page": 48
+    }
+   ]
+  }
+ }
+}

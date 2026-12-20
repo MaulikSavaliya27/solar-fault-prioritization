@@ -9,7 +9,7 @@ upload a photo      checks the file                 find panels, classify or seg
 ```
 
 - No GPU and no Slurm are needed once the models are trained. Training happens on the cluster; the website only uses the weights.
-- No Qwen is needed. Advice text comes from `configs/advice.yaml`, and from `models/manual_advice.json`, which Qwen wrote once on the cluster.
+- No Qwen is needed. Advice text comes from `configs/advice.yaml` and `configs/manual_advice.json` (drafted by Qwen on the cluster, then corrected).
 - Photos are analysed in memory and not stored. To compare two inspections, the user uploads the earlier report file.
 
 ## Steps
@@ -22,7 +22,8 @@ upload a photo      checks the file                 find panels, classify or seg
    uvicorn webapp.app:app --port 7860          # open http://localhost:7860
    ```
 3. **Put it online** with the `Dockerfile`, on any host that runs containers. Plan for at least 4 GB of memory. `models/` is not in Git,
-   so upload it to the host separately. On Hugging Face Spaces, choose the Docker type and add `models/` with Git LFS.
+   so upload it to the host separately. For Hugging Face Spaces, upload the two files in
+   `deploy/huggingface/` and the `models/` folder; the code is taken from GitHub.
 4. **Check** `/api/health` on the live site: it lists which image types are ready.
 
 ## Decide before going public

@@ -27,7 +27,7 @@ upload a photo      checks the file                 find panels, classify or seg
    so upload it to the host separately.
 
    **Streamlit Community Cloud, free** (no 30-day rule; about 2.7 GB of memory, the site needs about 1.7): on https://share.streamlit.io choose
-   this repository, branch `main` and the main file `deploy/streamlit/streamlit_app.py`, with Python 3.12. The models and example photos come
+   this repository, branch `main` and the main file `deploy/streamlit/streamlit_app.py`. Python 3.12 to 3.14 work. The models and example photos come
    from https://huggingface.co/MaulikS27/solar-fault-models. After changing a model, run `python deploy/streamlit/upload_files.py` and write the
    new revision into `deploy/streamlit/page.py`. The site sleeps after 12 hours without visitors; a visitor wakes it with one click.
 

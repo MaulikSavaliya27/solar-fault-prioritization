@@ -2,6 +2,9 @@
 torch
 torchvision
 ultralytics
+transformers
+accelerate
+pypdf
 matplotlib
 nbformat
 nbclient

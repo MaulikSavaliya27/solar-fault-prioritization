@@ -1,0 +1,68 @@
+# Documents for the manual search. They are downloaded from their publishers; only adb is stored here (CC BY, docs/manuals/README.md).
+# sha256: a file that differs (for example a newer edition) is refused, because page numbers may have changed.
+# optional: used when the download works, skipped otherwise.
+models:   # folders on the cluster; nothing is downloaded
+  embedding: /home/shared/models/Qwen3-Embedding-0.6B
+  writer: /home/shared/models/Qwen3-8B
+documents:
+  iea_failures:
+    title: "IEA PVPS T13-01:2014, Review of Failures of Photovoltaic Modules"
+    url: https://iea-pvps.org/wp-content/uploads/2020/01/IEA-PVPS_T13-01_2014_Review_of_Failures_of_Photovoltaic_Modules_Final.pdf
+    sha256: c9cf105ed52cf087e781c33fe6b58c8f452451e586278124ad39c515e129a328
+  adb:
+    title: "ADB 2023, Installation and Operations Manual for Grid-Connected Rooftop Photovoltaic Systems (CC BY 3.0 IGO)"
+    url: https://www.adb.org/sites/default/files/publication/872256/manual-maldives-rooftop-photovoltaic-systems.pdf
+    file: docs/manuals/adb.pdf
+    sha256: 98113e5cc993c8598dfc0fb07e0bd155595610fd60bf40fade8395e55717ace1
+  suntech:
+    title: "Suntech 2026, Global Installation Guide for Standard Photovoltaic Modules"
+    url: https://www.suntech-power.com/download/Installation-Guide/Installation-Manual_GLOBAL-2026.pdf
+    sha256: e0ca6d78643ce699519858de4e815a55f24512812bf4f6d890e71b06c3d23296
+  sungrow:
+    title: "Sungrow 2026, Installation and Maintenance Manual of PV Modules"
+    url: https://info-support.sungrowpower.com/datasheet-material/ad7837ed-dfc9-4dcc-b833-40f9d9e8e804.pdf
+    sha256: 6fd48855564c5315a781c597ddd447c9c207c3a35ebca9e60cfbed679688c299
+  nrel_om:
+    title: "NREL 2018, Best Practices for Operation and Maintenance of Photovoltaic and Energy Storage Systems, 3rd edition"
+    url: https://www.nrel.gov/docs/fy19osti/73822.pdf
+    optional: true
+  nrel_ground:
+    title: "NREL 2015, Field Guide for Testing Existing Photovoltaic Systems for Ground Faults"
+    url: https://www.nrel.gov/docs/fy16osti/65050.pdf
+    optional: true
+
+# What to look up for each fault
+queries:
+  soiling: How to clean dirty solar modules safely, and what dust or bird droppings do to them
+  shading_vegetation: Effect of shadows from trees or objects on a solar module and how to avoid them
+  cracking: Inspecting a module with broken glass or cracked cells and when to replace it
+  single_cell_hotspot: A single overheated cell or hot spot in a module, its causes and risks
+  multi_cell_hotspot: Several overheated cells, burn marks on the back sheet and fire risk
+  substring_bypass_diode: Defective bypass diode or inactive cell string, how to detect and test it
+  multi_substring: Two or more inactive cell strings, defective bypass diodes and interrupted interconnections in the junction box
+  module_offline: Module or string gives no power, checking connectors, cables, fuses and voltage
+  crack: Cell cracks seen in electroluminescence images and the power loss they cause
+  dark_inactive: Inactive cell parts that are dark in electroluminescence images and their effect on module power
+
+# Test questions with the PDF pages that answer them, chosen by reading the pages. Only the four fixed documents are used.
+questions:
+  - {q: "Can I hose down panels whose front cover is broken?", pages: {sungrow: [34], suntech: [29]}}
+  - {q: "What protective clothing do people need when washing the array?", pages: {sungrow: [34], suntech: [29]}}
+  - {q: "How do I get bird mess off the surface?", pages: {sungrow: [35]}}
+  - {q: "How pure must the washing water be?", pages: {suntech: [29], sungrow: [35]}}
+  - {q: "How often should a rooftop array be washed?", pages: {adb: [44]}}
+  - {q: "What has to be checked once a year by qualified staff?", pages: {adb: [45]}}
+  - {q: "Is it allowed to place panels next to trees?", pages: {sungrow: [18]}}
+  - {q: "What protects a shaded cell from getting too hot?", pages: {sungrow: [30], suntech: [24], iea_failures: [92]}}
+  - {q: "How can a technician find a bypass diode that no longer conducts?", pages: {iea_failures: [57]}}
+  - {q: "What happens when the component that limits reverse voltage fails?", pages: {iea_failures: [92, 93]}}
+  - {q: "Why do plugs between panels burn or fail?", pages: {iea_failures: [20]}}
+  - {q: "Why does front glass break after mounting?", pages: {iea_failures: [18, 19]}}
+  - {q: "What is a snail trail?", pages: {iea_failures: [73, 74, 75, 76]}}
+  - {q: "How much power is lost when part of a cell is cut off by a fracture?", pages: {iea_failures: [70, 71]}}
+  - {q: "What if the ribbons joining the cells come loose?", pages: {iea_failures: [88, 89]}}
+  - {q: "Which defects can be recognised in an electroluminescence picture?", pages: {iea_failures: [48, 49, 50, 51]}}
+  - {q: "Which faults lower the open-circuit voltage of a module?", pages: {iea_failures: [37, 38]}}
+  - {q: "Signs of burning on the rear side during an inspection", pages: {sungrow: [33], iea_failures: [93]}}
+  - {q: "Are there typical failures of the box on the back of the panel?", pages: {iea_failures: [64, 65]}}
+  - {q: "Degradation caused by high voltage between cells and frame", pages: {iea_failures: [79, 80, 81, 82, 83, 84, 85, 86]}}

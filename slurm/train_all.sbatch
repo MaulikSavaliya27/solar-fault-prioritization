@@ -38,6 +38,13 @@ else
     FAILED+=("det_thermal (it starts from det_rgb)")
 fi
 
+echo; echo "== manual search and advice"
+export HF_HUB_OFFLINE=1
+if once manuals.index try_step manuals.index python -m solar_fault.manuals index \
+    && once manuals.eval try_step manuals.eval python -m solar_fault.manuals eval \
+    && once manuals.advise try_step manuals.advise python -m solar_fault.manuals advise; then echo "FINISHED manuals at $(date)"
+else FAILED+=("manual search and advice"); fi
+
 echo; echo "== report"
 try_step weights python -m solar_fault.pipeline runs models || FAILED+=("weights for the web app")
 try_step report python -m solar_fault.run_notebook || FAILED+=("report")

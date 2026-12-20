@@ -20,6 +20,7 @@ from .trainer import autocast, cli, device, fit, load_config, require_ready, wit
 
 REQUIRED = ("name", "data", "size", "batch", "epochs", "lr")
 DAMAGE = ("crack", "dark_inactive")
+CUTS = [round(0.05 * i, 2) for i in range(1, 20)]  # probabilities tried as the yes/no limit of a class
 
 
 def load_split(root: Path, split: str, size: int) -> tuple[torch.Tensor, torch.Tensor, list[dict]]:
@@ -44,13 +45,21 @@ def decode(bits: torch.Tensor, k: int) -> torch.Tensor:
     return torch.stack([(bits >> i) & 1 for i in range(k)], 1)
 
 
-def loss_fn(logits: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
-    """Cross-entropy plus Dice. Dice is pooled over the batch so thin cracks are not drowned out by background."""
+def rare_class_weights(bits: torch.Tensor, k: int) -> torch.Tensor:
+    """How much more a pixel of each class counts than background: sqrt(background / class pixels), from 1 to 10.
+    Without it the model learns where cracks are but never becomes sure enough to report one."""
+    share = torch.stack([((bits >> i) & 1).float().mean() for i in range(k)]).clamp(min=1e-6)
+    return ((1 - share) / share).sqrt().clamp(1, 10)
+
+
+def loss_fn(logits: torch.Tensor, target: torch.Tensor, weight: torch.Tensor | None = None) -> torch.Tensor:
+    """Cross-entropy (rare classes weighted) plus Dice. Dice is pooled over the batch so thin cracks are not drowned out by background."""
     logits, target = logits.float(), target.float()
     p = logits.sigmoid()
     dims = (0, 2, 3)
     dice = 1 - (2 * (p * target).sum(dims) + 1) / ((p + target).sum(dims) + 1)
-    return F.binary_cross_entropy_with_logits(logits, target) + dice.mean()
+    pos = None if weight is None else weight.view(-1, 1, 1)
+    return F.binary_cross_entropy_with_logits(logits, target, pos_weight=pos) + dice.mean()
 
 
 def augment(x: torch.Tensor, y: torch.Tensor, gen: torch.Generator) -> tuple[torch.Tensor, torch.Tensor]:
@@ -64,13 +73,32 @@ def augment(x: torch.Tensor, y: torch.Tensor, gen: torch.Generator) -> tuple[tor
     return (x.float() / 255) ** (0.7 + 0.6 * r[3]), y
 
 
-def counts(model, x, y, k: int, dev, batch: int = 8) -> np.ndarray:
-    """Per image and class: intersection, union, predicted pixels, true pixels. Shape (N,k,4)."""
-    out = []
+def limits(cuts: list[float] | None, k: int) -> torch.Tensor:
+    """Probability limits as logits, shape (k,1,1). Models saved without limits use 0.5."""
+    return torch.logit(torch.tensor(cuts or [0.5] * k, dtype=torch.float32)).view(-1, 1, 1)
+
+
+def best_cuts(model, x, y, k: int, dev, batch: int = 8) -> list[float]:
+    """The limit with the highest IoU for each class. Only ever called with validation images, never test images."""
+    inter, union = torch.zeros(len(CUTS), k), torch.zeros(len(CUTS), k)
     ctx, _ = autocast(dev)
     with torch.no_grad(), ctx:
         for i in range(0, len(x), batch):
-            p = model(gray_to_input(x[i:i + batch].to(dev))) > 0
+            logit = model(gray_to_input(x[i:i + batch].to(dev))).float()
+            t = decode(y[i:i + batch].to(dev), k).bool()
+            for j, c in enumerate(CUTS):
+                p = logit > limits([c] * k, k).to(dev)
+                inter[j] += (p & t).sum((0, 2, 3)).cpu(); union[j] += (p | t).sum((0, 2, 3)).cpu()
+    return [CUTS[j] for j in (inter / union.clamp(min=1)).argmax(0).tolist()]
+
+
+def counts(model, x, y, k: int, dev, batch: int = 8, cuts: list[float] | None = None) -> np.ndarray:
+    """Per image and class: intersection, union, predicted pixels, true pixels. Shape (N,k,4)."""
+    out, limit = [], limits(cuts, k).to(dev)
+    ctx, _ = autocast(dev)
+    with torch.no_grad(), ctx:
+        for i in range(0, len(x), batch):
+            p = model(gray_to_input(x[i:i + batch].to(dev))).float() > limit
             t = decode(y[i:i + batch].to(dev), k).bool()
             out.append(torch.stack([(p & t).sum((2, 3)), (p | t).sum((2, 3)), p.sum((2, 3)), t.sum((2, 3))], 2).cpu())
     return torch.cat(out).numpy().astype(np.int64)
@@ -100,9 +128,15 @@ def train(config: Path, runs: Path, stop_after: int = 0) -> None:
     xva, yva, _ = load_split(root, "val", cfg["size"])
     print(f"{len(xtr)} train, {len(xva)} val, classes {classes}, device {dev}", flush=True)
 
+    weight = rare_class_weights(ytr, k).to(dev)
+    print("weights", {c: round(w, 1) for c, w in zip(classes, weight.tolist())}, flush=True)
+    meta = {"classes": classes, "size": cfg["size"]}
+
     def validate(model):
-        m = iou(counts(model, xva, yva, k, dev), classes)
-        return {"val_miou": m["miou"], "val_damage_miou": m["damage_miou"], "score": m["miou"]}
+        meta["cuts"] = best_cuts(model, xva, yva, k, dev)  # saved together with the weights
+        m = iou(counts(model, xva, yva, k, dev, cuts=meta["cuts"]), classes)
+        return {"val_miou": m["miou"], "val_damage_miou": m["damage_miou"], "val_crack_iou": m["iou"].get("crack", 0.0),
+                "score": m["damage_miou"]}
 
     def run(batch):
         def batches(epoch):
@@ -116,7 +150,7 @@ def train(config: Path, runs: Path, stop_after: int = 0) -> None:
 
         torch.manual_seed(cfg.get("seed", 0))
         model = UNetResNet34(k, cfg.get("pretrained", True) and not (out / "last.pt").exists())
-        return fit(out, model, {"classes": classes, "size": cfg["size"]}, batches, loss_fn, validate, cfg, stop_after)
+        return fit(out, model, meta, batches, lambda p, t: loss_fn(p, t, weight), validate, cfg, stop_after)
 
     with_smaller_batches(run, cfg["batch"])
 
@@ -135,9 +169,9 @@ def evaluate(config: Path, runs: Path, split: str) -> dict:
     model, meta = load_trained(out / "best.pt", dev)
     classes = meta["classes"]
     x, y, rows = load_split(Path(cfg["data"]), split, meta["size"])
-    c = counts(model, x, y, len(classes), dev)
+    c = counts(model, x, y, len(classes), dev, cuts=meta.get("cuts"))
     area = c[:, :, 2:] / meta["size"] ** 2
-    result = {"split": split, "images": len(x), "classes": classes, **iou(c, classes),
+    result = {"split": split, "images": len(x), "classes": classes, "cuts": meta.get("cuts"), **iou(c, classes),
               "mean_area_error": {n: float(np.abs(area[:, i, 0] - area[:, i, 1]).mean()) for i, n in enumerate(classes)},
               "by_source": {}}
     for src in sorted({r["orig_source"] for r in rows}):

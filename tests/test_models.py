@@ -76,3 +76,16 @@ def test_damaged_checkpoint_is_restored(tmp_path):
     last.write_bytes(b"half a file")
     restore_checkpoint(last)
     assert torch.load(last)["epoch"] == 4
+
+
+def test_unsure_crack_model_gets_a_lower_limit():
+    class Unsure(torch.nn.Module):  # finds every crack pixel, but only with probability 0.3
+        def forward(self, x):
+            return torch.where(x[:, :1] > x.mean(), torch.logit(torch.tensor(0.3)), torch.logit(torch.tensor(0.02)))
+    y = torch.zeros(2, 32, 32, dtype=torch.uint8)
+    y[:, 5] = 1
+    x, dev = y * 200, torch.device("cpu")
+    cuts = segment.best_cuts(Unsure(), x, y, 1, dev)
+    assert segment.iou(segment.counts(Unsure(), x, y, 1, dev), ["crack"])["iou"]["crack"] == 0
+    assert cuts[0] < 0.3 and segment.iou(segment.counts(Unsure(), x, y, 1, dev, cuts=cuts), ["crack"])["iou"]["crack"] == 1
+    assert segment.rare_class_weights(y, 1).item() == pytest.approx(31 ** 0.5)

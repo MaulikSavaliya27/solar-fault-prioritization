@@ -71,7 +71,7 @@ class Pipeline:
         x = torch.from_numpy(np.asarray(img.convert("L").resize((size, size), Image.BILINEAR)).copy())[None]
         with torch.no_grad():
             prob = model(gray_to_input(x.to(self.dev)))[0].float().sigmoid().cpu().numpy()
-        on = {c: prob[i] > 0.5 for i, c in enumerate(classes)}
+        on = {c: prob[i] > cut for i, (c, cut) in enumerate(zip(classes, meta.get("cuts") or [0.5] * len(classes)))}
         cell = ~(on["non_cell"] | on["busbar"])
         out = []
         for c in segment.DAMAGE:
